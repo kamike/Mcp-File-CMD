@@ -1,5 +1,7 @@
 # 浏览器聊天与本机文件、命令助手
 
+当前版本的接入步骤见 [README 的客户端连接说明](../README.md#接入其他-mcp-客户端)。LibreChat 网页使用固定地址 `http://localhost:17329/mcp` 测试工具发现。以下为后续自动配对、账号绑定与聊天调用的设计草案。
+
 ## 桌面交付与首次使用
 
 用户继续使用现有浏览器聊天窗口。助手使用 Electron + TypeScript，Windows 提供安装程序 `Setup.exe`，macOS 提供包含 Intel 和 Apple Silicon 通用应用的 `.dmg`。安装包内置固定版本的文件 MCP 及其所需运行时。以 `@modelcontextprotocol/server-filesystem@2.4.2` 为基线时，其声明的 Node.js 要求为 24 或以上；构建时验证实际启动子进程的运行时版本。[官方文件 MCP](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem) · [包版本](https://www.npmjs.com/package/@modelcontextprotocol/server-filesystem/v/2.4.2)

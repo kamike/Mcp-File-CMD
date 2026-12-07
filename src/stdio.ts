@@ -5,7 +5,7 @@ import { Filesystem } from "./filesystem";
 import { readGrants } from "./grants";
 
 const configFile = process.argv[2];
-if (!configFile || !isAbsolute(configFile)) throw new Error("请使用「添加说明」中的完整配置启动服务。");
+if (!configFile || !isAbsolute(configFile)) throw new Error("请使用「连接指南」中的完整配置启动服务。");
 const version: string = require("../package.json").version;
 
 serveStdio(() => {

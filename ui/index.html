@@ -15,7 +15,7 @@
       <button data-module="files" aria-current="page"><i class="icon folder"></i><span>文件 MCP</span></button>
       <button data-module="commands"><i class="icon terminal"></i><span>CMD 命令 MCP</span></button>
     </nav>
-    <button id="open-guide" aria-haspopup="dialog" aria-controls="guide">添加说明</button>
+    <button id="open-guide" aria-haspopup="dialog" aria-controls="guide">连接指南</button>
     <div class="sidebar-status"><span class="dot"></span><span id="side-status">正在读取配置</span></div>
   </aside>
   <main>
@@ -47,18 +47,35 @@
     <div id="status" role="status"></div>
   </main>
   <dialog id="guide" aria-labelledby="guide-title">
-    <div class="guide-heading"><h2 id="guide-title">添加说明</h2><button id="close-guide" autofocus>关闭</button></div>
-    <p>支持本机 stdio 的 MCP 客户端可以启动文件服务。桌面工具台负责管理授权，配置完成后可以关闭窗口。</p>
-    <h3>1. 选择授权目录</h3>
-    <p>在「文件 MCP」中点击「授权目录」，选择要共享的文件夹。列出目录和读取文件需要「读」权限，创建文件需要「写」权限。</p>
-    <h3>2. 添加到客户端</h3>
-    <label for="client-format">客户端</label>
+    <div class="guide-heading"><h2 id="guide-title">连接指南</h2><button id="close-guide" autofocus>关闭</button></div>
+    <label for="client-format">连接方式</label>
     <select id="client-format">
-      <option value="claude">Claude Desktop</option>
-      <option value="cursor">Cursor</option>
-      <option value="vscode">VS Code</option>
+      <option value="web">LibreChat 网页（本机 HTTP）</option>
+      <option value="claude">Claude Desktop（stdio）</option>
+      <option value="cursor">Cursor（stdio）</option>
+      <option value="vscode">VS Code（stdio）</option>
       <option value="other">其他本机 stdio 客户端</option>
     </select>
+    <h3>1. 授权文件夹</h3>
+    <p>在「文件 MCP → 授权目录」选择文件夹，勾选读或写权限。</p>
+    <section id="web-guide">
+      <h3>2. 允许 LibreChat 站点连接</h3>
+      <p>在同一台电脑打开 LibreChat 的「MCP 服务器 → Mcp-File-CMD」，将面板显示的站点地址粘贴到这里。</p>
+      <label for="web-origin">LibreChat 站点地址</label>
+      <input type="url" id="web-origin" placeholder="例如 http://localhost:3080" autocomplete="off">
+      <button id="web-toggle">启动网页连接</button>
+      <p id="web-status" role="status"></p>
+      <button id="web-check" hidden>查看最近请求</button>
+      <p id="web-diagnostic" role="status"></p>
+      <h3>3. 回到网页测试连接</h3>
+      <p>在网页点「配置」，核对本机 MCP 地址 <code>http://localhost:17329/mcp</code>。也可使用 <code>http://127.0.0.1:17329/mcp</code>。</p>
+      <p>点下方「复制令牌」，粘贴到网页的「连接令牌」，点「测试连接」查看获准的文件工具。保持桌面应用运行；每次重新启动连接都需要复制新令牌。</p>
+      <button id="copy-token" disabled>复制令牌</button>
+      <span id="token-status" role="status"></span>
+    </section>
+    <section id="stdio-guide" hidden>
+    <h3>2. 配置本机 stdio 客户端</h3>
+    <p>客户端通过命令启动服务，配置完成后可以关闭桌面应用。</p>
     <p id="config-location"></p>
     <p>已有其他服务时，只合并 <code>mcp-file-cmd</code> 条目。路径已按本机生成，移动项目后请重新复制。</p>
     <pre id="client-config" tabindex="0" aria-label="客户端配置"></pre>
@@ -66,9 +83,10 @@
     <h3>3. 验证连接</h3>
     <p>保存配置后，重启客户端或重新启动该 MCP 服务。授权了「读」权限后，试着让助手“用 mcp-file-cmd 列出允许访问的目录”，核对返回的目录，再让它列出其中的文件。</p>
     <details><summary>连接失败或工具列表为空？</summary>
-      <p>启动失败时，核对 command、args 和 env 是否完整，并确认客户端与工具台在同一台电脑上运行。如果客户端只接受服务器 URL，它需要 HTTP 接入，当前提供的是本机 stdio。</p>
+      <p>启动失败时，核对 command、args 和 env 是否完整，并确认客户端与工具台在同一台电脑上运行。LibreChat 网页请选择上方的「LibreChat 网页（本机 HTTP）」。</p>
       <p>列表为空或操作被拒绝时，检查对应目录的读写权限。权限修改会在下一次调用时读取，客户端若缓存了工具列表，请重新连接。</p>
     </details>
+    </section>
     <p class="cmd-note"><strong>CMD 命令 MCP</strong> 当前仅支持管理命令规则，尚未提供可供客户端调用的命令执行工具。</p>
   </dialog>
   <dialog id="picker" aria-labelledby="picker-title">

@@ -1,10 +1,12 @@
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain } from "electron";
 import { Filesystem } from "./filesystem";
 import { addCommandRule, readGrants, saveGrants } from "./grants";
 import type { Dashboard, Grants, ModuleName, RuleList } from "./filesystem-status";
+import { startWebConnection } from "./web-connection";
 
+let activeWeb: Awaited<ReturnType<typeof startWebConnection>> | undefined;
 const filesystem = new Filesystem();
 let grants: Grants;
 let configFile: string;
@@ -25,6 +27,7 @@ async function startFilesystem(): Promise<void> {
 function snapshot(): Dashboard {
   return {
     ...grants,
+    web: activeWeb && { origin: activeWeb.info.origin, url: activeWeb.info.url, lastRequest: activeWeb.info.lastRequest },
     filesystem: filesystem.status,
     connection: {
       command: process.execPath,
@@ -96,6 +99,19 @@ function installHandlers(): void {
     if (module === "commands") return update({ ...grants, commands: grants.commands.filter((rule) => !selected.has(rule.id)) });
     throw new Error("未知的授权类型。");
   });
+  handle("web:start", async (site: string) => {
+    if (!activeWeb) activeWeb = await startWebConnection(site, app.getVersion(), filesystem);
+    return snapshot();
+  });
+  handle("web:copy-token", async () => {
+    if (!activeWeb) throw new Error("请先启动网页连接。");
+    clipboard.writeText(activeWeb.info.token);
+  });
+  handle("web:stop", async () => {
+    await activeWeb?.stop();
+    activeWeb = undefined;
+    return snapshot();
+  });
   handle("filesystem:retry", async () => {
     await filesystem.stop();
     await startFilesystem();
@@ -138,6 +154,6 @@ if (!app.requestSingleInstanceLock()) {
     if (quitting) return;
     event.preventDefault();
     quitting = true;
-    void queue.then(() => filesystem.stop()).finally(() => app.quit());
+    void queue.then(async () => { await activeWeb?.stop(); await filesystem.stop(); }).finally(() => app.quit());
   });
 }

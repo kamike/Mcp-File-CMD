@@ -39,7 +39,11 @@ These builds ship without Apple Developer ID signing, Apple notarization, or Win
 
 ## Connect an MCP client
 
-Open “添加说明” in the sidebar and choose Claude Desktop, Cursor, VS Code, or another local stdio client. Copy the generated configuration, merge the service entry into the client settings, and reconnect. Each client starts its own file service over stdio and uses the folder permissions saved by the dashboard. You can close the dashboard window.
+**LibreChat web (local HTTP)**. Grant a folder on the browser’s computer. Open “连接指南 → LibreChat 网页”, enter the site origin shown on LibreChat’s Mcp-File-CMD card and start the connection. Keep the app running. Click “复制令牌”, open Configure on the card, use `http://localhost:17329/mcp` (or `http://127.0.0.1:17329/mcp`), paste the token and test the connection to list authorized file tools. Stopping the connection revokes the token.
+
+For HTTP 401, copy the current token. For a browser network error, check the last request (“查看最近请求”) in the desktop guide. If the origin was rejected, stop the connection and restart with the exact site origin. If no request arrived, check the browser’s local network permission. When LibreChat enforces CSP, include the chosen loopback URL in `CSP_CONNECT_SRC_EXTRA`.
+
+**Local clients (stdio)**. Open “连接指南” in the sidebar and choose Claude Desktop, Cursor, VS Code, or another local stdio client. Copy the generated configuration, merge the service entry into the client settings, and reconnect. Each client starts its own file service over stdio and uses the folder permissions saved by the dashboard. You can close the dashboard window.
 
 ## How the file service runs
 
