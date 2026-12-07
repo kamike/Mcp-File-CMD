@@ -2,7 +2,7 @@
 
 [中文](README.md) · English
 
-Mcp-File-CMD is an Electron and TypeScript desktop assistant prototype designed to give browser-based chat apps access to local folders that users authorize. The current demo starts the official Filesystem MCP server and displays the startup check, the child process's Node.js version, and the contents of a sample file read through MCP. [Project plan in Chinese](a-doc/01-local-desktop-mcp.md)
+Mcp-File-CMD is an Electron and TypeScript desktop assistant prototype designed to give browser-based chat apps access to local folders that users authorize. The desktop dashboard manages local folder permissions and fixed command rules. [Project plan in Chinese](a-doc/01-local-desktop-mcp.md)
 
 ## Quick start
 
@@ -13,7 +13,7 @@ npm ci --registry=https://registry.npmjs.org
 npm start
 ```
 
-The first launch downloads the Electron runtime for your platform. A successful startup check displays the contents of `demo-files/hello.txt`. The demo has been verified on an Apple Silicon Mac.
+In the File MCP panel, choose one or more folders in the system picker. In the CMD panel, choose a working directory and select the command presets to authorize. Both lists support scrolling, bulk removal, and restoring saved grants on restart.
 
 | Command | Purpose |
 | --- | --- |
@@ -23,11 +23,9 @@ The first launch downloads the Electron runtime for your platform. A successful 
 
 ## How the file service runs
 
-The Electron main process uses Electron's bundled Node.js runtime to start the official Filesystem MCP server 2.4.2 and calls `read_text_file` over stdio. The server runs with `--read-only` and `--confine-roots` and can access the project's `demo-files/` directory. The window gets the startup check result through an API exposed by the preload script.
+The main process starts Filesystem MCP 2.4.2 over stdio with Electron’s bundled Node.js runtime, using `--read-only` and `--confine-roots` with the authorized directories. Changing the directory list stops the old service and starts a new one. Removing the last directory pauses the service.
 
-- `src/` contains TypeScript for the main process, preload script, and renderer.
-- `ui/` contains the desktop window's HTML and CSS.
-- `demo-files/` contains the sample files authorized for MCP access.
+Electron stores grants in `local-grants.json` in its user data directory. Command presets depend on the programs available locally. Each rule records the absolute executable path, fixed arguments, and working directory. Command execution and browser pairing are planned for later phases.
 
 ## Official Filesystem MCP source
 

@@ -2,7 +2,7 @@
 
 中文 · [English](README.en.md)
 
-Mcp-File-CMD 是一个基于 Electron 和 TypeScript 的本地桌面助手原型，目标是让浏览器中的聊天应用访问用户授权的本机目录。当前 Demo 启动官方 Filesystem MCP，在窗口中显示启动检查结果、子进程的 Node.js 版本以及通过 MCP 读取的样例内容。 [项目规划](a-doc/01-local-desktop-mcp.md)
+Mcp-File-CMD 是一个基于 Electron 和 TypeScript 的本地桌面助手原型，目标是让浏览器中的聊天应用访问用户授权的本机目录。桌面首页可管理文件目录和 CMD 固定命令的本机授权。 [项目规划](a-doc/01-local-desktop-mcp.md)
 
 ## 快速开始
 
@@ -13,7 +13,7 @@ npm ci --registry=https://registry.npmjs.org
 npm start
 ```
 
-首次启动会下载当前平台的 Electron 运行时。窗口出现“启动检查通过”后，会显示 `demo-files/hello.txt` 的内容。当前 Demo 已在 Apple Silicon Mac 上验证。
+首次打开时，在「文件 MCP」点击「授权目录」，可在系统选择框中选择一个或多个目录。切换到「CMD 命令 MCP」，点击「授权命令」，选定工作目录后勾选所需的预设。两份列表均可滚动、全选和批量移除，重启后恢复授权。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -23,11 +23,9 @@ npm start
 
 ## 文件服务如何运行
 
-Electron 主进程使用内置的 Node.js 运行时启动官方 Filesystem MCP 2.4.2，并通过 stdio 调用 `read_text_file`。服务使用 `--read-only` 和 `--confine-roots`，把访问范围限定在项目内的 `demo-files/`。窗口通过 preload 提供的接口获取启动检查结果。
+Electron 主进程用内置 Node.js 和 stdio 启动官方 Filesystem MCP 2.4.2，并通过 `--read-only` 和 `--confine-roots` 限制服务访问范围。更新目录时先关闭旧服务，再按新的授权启动。移除最后一个目录后服务暂停。
 
-- `src/` 包含 Electron 主进程、preload 和渲染层 TypeScript。
-- `ui/` 包含桌面窗口的 HTML 和 CSS。
-- `demo-files/` 是 Demo 授权给 MCP 的样例目录。
+主进程在 Electron 的用户数据目录保存 `local-grants.json`。CMD 面板根据本机可用程序提供预设，按程序的绝对路径、固定参数和工作目录保存规则。此阶段交付命令授权管理，命令执行与聊天配对属于后续阶段。
 
 ## 官方 Filesystem MCP 源码
 

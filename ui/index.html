@@ -1,24 +1,48 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
-    <title>Filesystem MCP</title>
-    <link rel="stylesheet" href="./styles.css">
-    <script defer src="../dist/renderer.js"></script>
-  </head>
-  <body>
-    <main>
-      <h1>Filesystem MCP</h1>
-      <section class="service" aria-label="服务状态">
-        <p id="startup-status" role="status">正在检查文件服务…</p>
-        <p id="service-details"></p>
-      </section>
-      <figure id="sample" hidden>
-        <figcaption>demo-files/hello.txt</figcaption>
-        <pre></pre>
-      </figure>
-    </main>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>本机工具台</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="../dist/renderer.js"></script>
+</head>
+<body>
+  <aside>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span><strong>本机工具台</strong></div>
+    <nav aria-label="MCP 模块">
+      <button data-module="files" aria-current="page"><i class="icon folder"></i><span>文件 MCP</span></button>
+      <button data-module="commands"><i class="icon terminal"></i><span>CMD 命令 MCP</span></button>
+    </nav>
+    <div class="sidebar-status"><span class="dot"></span><span id="side-status">正在读取配置</span></div>
+  </aside>
+  <main>
+    <div class="breadcrumb">本机工具台 <span>/</span> <b id="crumb">文件 MCP</b></div>
+    <header>
+      <div class="hero-art" aria-hidden="true"><i class="icon folder"></i></div>
+      <h1 id="title">文件 MCP</h1>
+      <p id="description">选择允许文件服务只读访问的本机目录。</p>
+      <button id="add" class="primary" disabled><span aria-hidden="true">＋</span> <span id="add-label">授权目录</span></button>
+    </header>
+    <div id="feedback" role="alert" hidden><span></span><button id="retry" hidden>重试</button></div>
+    <section class="panel" aria-labelledby="list-title">
+      <div class="panel-heading"><h2 id="list-title">已授权目录</h2><span id="count">0</span></div>
+      <div class="toolbar">
+        <label><input id="all" type="checkbox" disabled> 全选</label>
+        <span id="selection"></span>
+        <button id="remove" disabled>移除所选</button>
+      </div>
+      <div id="entries" aria-labelledby="list-title" tabindex="0"></div>
+      <div id="empty" hidden><div class="empty-glyph"><i class="icon folder"></i></div><strong></strong><p></p></div>
+    </section>
+    <div id="status" role="status"></div>
+  </main>
+  <dialog id="picker" aria-labelledby="picker-title">
+    <h2 id="picker-title">选择授权命令</h2>
+    <p>工作目录</p><code id="cwd"></code>
+    <div id="options"></div>
+    <footer><button id="cancel">取消</button><button class="primary" id="confirm" disabled>授权所选命令</button></footer>
+  </dialog>
+</body>
 </html>
