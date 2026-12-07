@@ -91,6 +91,7 @@ function commandRow(rule: CommandItem) {
 }
 
 function render() {
+  if (guide.open) renderGuide();
   const files = active === "files";
   const commands = data?.commands ?? [];
   const dirs = data?.directories ?? [];
@@ -164,6 +165,40 @@ document.querySelectorAll<HTMLButtonElement>("nav button, [data-list]").forEach(
     entries.scrollTop = 0;
   };
 });
+
+const guide = element<HTMLDialogElement>("#guide");
+const clientFormat = element<HTMLSelectElement>("#client-format");
+const locations: Record<string, string> = {
+  claude: "在 Claude Desktop 的设置中打开「开发者 → 编辑配置」，将配置合并到 claude_desktop_config.json。",
+  cursor: "在 Cursor 的 MCP 设置中添加自定义服务。项目配置可写入项目下的 .cursor/mcp.json。",
+  vscode: "在项目中打开或创建 .vscode/mcp.json，将服务加入 servers，再从 MCP 服务列表启动。",
+  other: "在客户端选择本地命令（stdio）。按下方条目填写 command，将 args 逐项添加，并按 env 设置环境变量。",
+};
+
+function renderGuide() {
+  const format = clientFormat.value;
+  element("#config-location").textContent = locations[format];
+  const config = data?.connection;
+  const server = format === "vscode" ? { type: "stdio", ...config } : config;
+  const key = format === "vscode" ? "servers" : "mcpServers";
+  element("#client-config").textContent = config
+    ? JSON.stringify({ [key]: { "mcp-file-cmd": server } }, null, 2)
+    : "请先在工具台成功加载本机配置。";
+  button("#copy-config").disabled = !config;
+  element("#copy-status").textContent = "";
+}
+
+button("#open-guide").onclick = () => { renderGuide(); guide.showModal(); };
+button("#close-guide").onclick = () => guide.close();
+clientFormat.onchange = renderGuide;
+button("#copy-config").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(element("#client-config").textContent!);
+    element("#copy-status").textContent = "已复制";
+  } catch {
+    element("#copy-status").textContent = "请选中上方配置并手动复制。";
+  }
+};
 
 all.onchange = () => {
   selection().clear();

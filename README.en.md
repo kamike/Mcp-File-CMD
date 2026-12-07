@@ -21,6 +21,10 @@ In the File MCP panel, choose one or more folders in the system picker. New dire
 | `npm run typecheck` | Check TypeScript types |
 | `npm run build` | Compile into `dist/` |
 
+## Connect an MCP client
+
+Open “添加说明” in the sidebar and choose Claude Desktop, Cursor, VS Code, or another local stdio client. Copy the generated configuration, merge the service entry into the client settings, and reconnect. Each client starts its own file service over stdio and uses the folder permissions saved by the dashboard. You can close the dashboard window.
+
 ## How the file service runs
 
 The main process routes file operations to Filesystem MCP 2.4.2 stdio sessions confined to the roots with the required read, write, or combined permissions. Grants apply to descendants and overlap additively. Changes restart the service. It pauses when all permissions are off.

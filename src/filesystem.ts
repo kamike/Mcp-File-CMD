@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/client";
@@ -28,11 +29,23 @@ export class Filesystem {
     this.status = { state: "paused" };
   }
 
+  private route(name: string) {
+    const access = readTools.has(name) ? "read" : writeTools.has(name) ? "write" : combinedTools.has(name) ? "both" : undefined;
+    return access && this.routes.get(access);
+  }
+
+  async listTools() {
+    const lists = await Promise.all([...this.clients].map(async client => {
+      const { tools } = await client.listTools();
+      return tools.filter(tool => this.route(tool.name) === client);
+    }));
+    return lists.flat();
+  }
+
   // The operation selects a root-confined session. In particular edits that
   // return a diff cannot disclose content from a write-only grant.
   callTool(name: string, args: Record<string, unknown>) {
-    const access = readTools.has(name) ? "read" : writeTools.has(name) ? "write" : combinedTools.has(name) ? "both" : undefined;
-    const client = access && this.routes.get(access);
+    const client = this.route(name);
     if (this.status.state !== "ready" || !client) throw new Error("未授权此文件操作。");
     return client.callTool({ name, arguments: args });
   }
@@ -44,6 +57,12 @@ export class Filesystem {
     const both = directories.filter(dir => (dir.read || dir.write)
       && read.some(root => covers(root, dir.path)) && write.some(root => covers(root, dir.path))).map(dir => dir.path);
     try {
+      for (const { path, read, write } of directories) {
+        if (!read && !write) continue;
+        if (await realpath(path) !== path || !(await stat(path)).isDirectory()) {
+          throw new Error(`目录位置已变化，请移除后重新授权：${path}`);
+        }
+      }
       const env = { ...getDefaultEnvironment(), ELECTRON_RUN_AS_NODE: "1" };
       const { stdout } = await promisify(execFile)(process.execPath, ["--version"], {
         env, timeout: 5_000, windowsHide: true,

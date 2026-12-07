@@ -1,4 +1,4 @@
-import { realpath, stat } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { Filesystem } from "./filesystem";
@@ -19,22 +19,19 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 async function startFilesystem(): Promise<void> {
-  try {
-    for (const { path, read, write } of grants.directories) {
-      if (!read && !write) continue;
-      if (await realpath(path) !== path || !(await stat(path)).isDirectory()) {
-        throw new Error(`目录位置已变化，请移除后重新授权：${path}`);
-      }
-    }
-  } catch (error) {
-    filesystem.status = { state: "error", message: error instanceof Error ? error.message : String(error) };
-    return;
-  }
   await filesystem.start(grants.directories, app.getVersion());
 }
 
 function snapshot(): Dashboard {
-  return { ...grants, filesystem: filesystem.status };
+  return {
+    ...grants,
+    filesystem: filesystem.status,
+    connection: {
+      command: process.execPath,
+      args: [join(__dirname, "stdio.js"), configFile],
+      env: { ELECTRON_RUN_AS_NODE: "1" },
+    },
+  };
 }
 
 async function update(next: Grants): Promise<Dashboard> {

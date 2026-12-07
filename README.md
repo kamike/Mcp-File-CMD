@@ -21,6 +21,10 @@ npm start
 | `npm run typecheck` | 检查 TypeScript 类型 |
 | `npm run build` | 编译到 `dist/` |
 
+## 接入其他 MCP 客户端
+
+打开侧栏的「添加说明」，选择 Claude Desktop、Cursor、VS Code 或其他支持本机 stdio 的客户端。复制本机生成的配置，按说明合并到客户端并重新连接。外部客户端通过 stdio 启动自己的文件服务进程，使用工具台保存的目录权限，桌面窗口可以关闭。
+
 ## 文件服务如何运行
 
 Electron 主进程通过 stdio 启动官方 Filesystem MCP 2.4.2。每次调用根据工具所需的读、写或读写权限路由到对应的目录集合，服务以 `--confine-roots` 限制范围。目录权限包含子目录，多个授权覆盖同一路径时累加。更新权限后重启服务；所有目录均无权限时暂停。

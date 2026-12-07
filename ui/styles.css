@@ -24,7 +24,7 @@ nav { margin-top: 39px; display: grid; gap: 6px; }
 nav button { display: flex; align-items: center; gap: 12px; border: 1px solid transparent; background: transparent; color: #c0cfc7; padding: 11px 12px; text-align: left; }
 nav button:hover:enabled { background: #244037; }
 nav button[aria-current] { background: #304e42; color: #e4f6d8; border-color: #405f50; }
-.sidebar-status { display: flex; align-items: center; gap: 8px; border-top: 1px solid #375046; padding: 17px 8px 0; margin-top: auto; font-size: 12px; color: #c2d2ca; }
+.sidebar-status { display: flex; align-items: center; gap: 8px; border-top: 1px solid #375046; padding: 17px 8px 0; font-size: 12px; color: #c2d2ca; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: #9eafa7; }
 [data-state="ready"] .dot { background: #a4dc93; }
 [data-state="error"] .dot { background: #f0a38a; }
@@ -107,3 +107,16 @@ footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
   header p { margin: 3px 0 8px; }
   .panel-heading { padding-block: 9px; }
 }
+
+#open-guide { margin: auto 0 12px; text-align: left; color: #d9e8df; background: transparent; border-color: #405f50; }
+#guide { width: min(590px, 92vw); max-height: 88vh; overflow-y: auto; }
+.guide-heading, .copy-row { display: flex; align-items: center; gap: 12px; }
+.guide-heading { justify-content: space-between; }
+#guide h3 { margin: 20px 0 4px; font-size: 15px; }
+#guide p { margin: 6px 0; }
+#guide select { margin: 4px 0 4px 8px; padding: 4px; font: inherit; }
+#client-config { overflow-x: auto; padding: 12px; border-radius: 7px; background: #f2f6f3; font: 12px/1.6 ui-monospace, monospace; }
+#copy-status { color: var(--accent); font-size: 13px; }
+#guide details { margin: 14px 0; }
+#guide summary { cursor: pointer; font-weight: 600; }
+#guide .cmd-note { border-top: 1px solid var(--edge); padding-top: 10px; }

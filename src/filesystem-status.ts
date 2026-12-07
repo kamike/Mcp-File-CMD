@@ -22,6 +22,7 @@ export interface Grants {
 
 export interface Dashboard extends Grants {
   filesystem: FilesystemStatus;
+  connection: { command: string; args: string[]; env: { ELECTRON_RUN_AS_NODE: string } };
 }
 
 export interface DesktopAPI {
