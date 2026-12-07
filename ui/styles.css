@@ -49,21 +49,21 @@ header p { margin: 6px 0 15px; color: #486456; }
 .panel-heading, .toolbar, .entry { display: flex; align-items: center; }
 .panel-heading { gap: 9px; padding: 16px 20px; }
 h2 { font-size: 17px; line-height: 1.4; }
-#count, .tag { border-radius: 6px; background: var(--tint); color: var(--accent); font-size: 12px; padding: 1px 8px; font-weight: 600; }
+#count { border-radius: 6px; background: var(--tint); color: var(--accent); font-size: 12px; padding: 1px 8px; font-weight: 600; }
 .toolbar { background: #f7f9f7; border-block: 1px solid #e4eae5; padding: 6px 18px; gap: 10px; color: var(--muted); font-size: 12px; }
-.toolbar label, .option { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.toolbar label, .permission { display: flex; align-items: center; gap: 9px; cursor: pointer; }
 input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex: none; }
 #remove { margin-left: auto; font-size: 12px; padding: 4px 10px; }
 #remove:enabled { color: #993b32; }
 #entries, #empty { overflow-y: auto; min-height: 0; flex: 1; }
 .entry { cursor: pointer; padding: 13px 18px; gap: 13px; border-bottom: 1px solid #edf1ed; }
-.entry:hover, .option:hover { background: #f6f9f6; }
-.entry:has(input:checked), .option:has(input:checked) { background: var(--tint); }
+.entry:hover, .command-row:hover { background: #f6f9f6; }
+.entry:has(.select-row:checked), .command-row:has(.select-row:checked) { background: var(--tint); }
 .tile, .empty-glyph { display: grid; place-items: center; border-radius: 10px; width: 36px; height: 36px; flex: none; background: var(--tint); color: var(--accent); }
 .entry-info { display: grid; flex: 1; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
 code, small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 code { font-family: "IBM Plex Mono", ui-monospace, monospace; }
-.tag { flex: none; }
+
 #empty { display: grid; align-content: safe center; justify-items: center; text-align: center; padding: 15px; }
 .empty-glyph { width: 42px; height: 42px; margin-bottom: 8px; background: #f0f4ef; color: #678473; }
 #empty p, dialog p { color: var(--muted); font-size: 13px; margin-top: 4px; }
@@ -73,9 +73,26 @@ code { font-family: "IBM Plex Mono", ui-monospace, monospace; }
 dialog { border: 1px solid var(--edge); border-radius: 14px; width: min(450px,90vw); padding: 24px; color: inherit; box-shadow: 0 16px 60px #112b2630; }
 dialog::backdrop { background: #18312966; }
 dialog p { margin-top: 15px; }
-#cwd { display: block; margin: 2px 0 16px; }
-#options { max-height: 42vh; overflow: auto; }
-.option { padding: 10px; border-bottom: 1px solid var(--edge); }
+.dir-select { display: flex; align-items: center; flex: 1; min-width: 0; gap: 13px; cursor: pointer; }
+.permission { flex: none; font-size: 13px; gap: 5px; }
+#command-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+.list-switch { display: flex; padding: 3px; gap: 2px; border-radius: 7px; background: #eef1f5; }
+.list-switch button { background: transparent; border: 0; padding: 4px 10px; color: #536574; font-size: 13px; }
+.list-switch button[aria-pressed="true"] { background: white; color: #274968; box-shadow: 0 1px 3px #20385224; }
+.list-switch span { margin-left: 2px; font-size: 11px; }
+#new-rule { font-size: 13px; padding: 6px 10px; }
+.command-row { display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-bottom: 1px solid #edf1f3; cursor: pointer; }
+.command-text { flex: 1; min-width: 0; font-size: 13px; color: #29405b; }
+.command-row small { max-width: 40%; }
+body[data-module="commands"] main { gap: 8px; }
+body[data-module="commands"] #status:empty { display: none; }
+body[data-module="commands"] #empty { align-content: start; padding: 26px; color: var(--muted); font-size: 13px; }
+fieldset { margin: 16px 0; padding: 0; border: 0; }
+legend, label[for="pattern"] { display: block; margin-bottom: 6px; font-weight: 600; }
+fieldset label { margin-right: 14px; cursor: pointer; }
+input[type="radio"] { accent-color: var(--accent); }
+#pattern { width: 100%; padding: 8px 10px; border: 1px solid #a7b5c3; border-radius: 6px; font-family: ui-monospace, monospace; }
+#rule-error { color: #923924; }
 footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 @media (max-width: 780px) {
   body { grid-template-columns: 158px minmax(0,1fr); }

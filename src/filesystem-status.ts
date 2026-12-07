@@ -4,20 +4,19 @@ export type FilesystemStatus =
   | { state: "error"; message: string };
 
 export type ModuleName = "files" | "commands";
-export interface CommandPreset {
-  key: string;
-  name: string;
-  program: string;
-  args: string[];
+export type RuleList = "allow" | "deny";
+export interface DirectoryGrant {
+  path: string;
+  read: boolean;
+  write: boolean;
 }
 
-export interface CommandRule extends CommandPreset {
-  id: string;
-  cwd: string;
-}
+export type CommandRule =
+  | { id: string; list: RuleList; pattern: string }
+  | { id: string; list: "allow"; program: string; args: string[]; cwd: string };
 
 export interface Grants {
-  directories: string[];
+  directories: DirectoryGrant[];
   commands: CommandRule[];
 }
 
@@ -25,16 +24,11 @@ export interface Dashboard extends Grants {
   filesystem: FilesystemStatus;
 }
 
-export interface CommandChoices {
-  cwd: string;
-  presets: CommandPreset[];
-}
-
 export interface DesktopAPI {
   load(): Promise<Dashboard>;
   addDirectories(): Promise<Dashboard>;
-  chooseCommands(): Promise<CommandChoices | null>;
-  grantCommands(keys: string[]): Promise<Dashboard>;
+  setPermission(path: string, permission: "read" | "write", enabled: boolean): Promise<Dashboard>;
+  addRule(list: RuleList, pattern: string): Promise<Dashboard>;
   remove(module: ModuleName, ids: string[]): Promise<Dashboard>;
   retry(): Promise<Dashboard>;
 }

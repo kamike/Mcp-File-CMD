@@ -22,27 +22,42 @@
     <header>
       <div class="hero-art" aria-hidden="true"><i class="icon folder"></i></div>
       <h1 id="title">文件 MCP</h1>
-      <p id="description">选择允许文件服务只读访问的本机目录。</p>
+      <p id="description">新目录默认可读写。权限覆盖子目录，重叠目录的授权合并生效。</p>
       <button id="add" class="primary" disabled><span aria-hidden="true">＋</span> <span id="add-label">授权目录</span></button>
     </header>
     <div id="feedback" role="alert" hidden><span></span><button id="retry" hidden>重试</button></div>
-    <section class="panel" aria-labelledby="list-title">
+    <section class="panel" aria-label="授权列表">
+      <div id="command-bar" hidden>
+        <div class="list-switch" role="group" aria-label="命令名单">
+          <button data-list="allow" aria-pressed="true">白名单 <span></span></button>
+          <button data-list="deny" aria-pressed="false">黑名单 <span></span></button>
+        </div>
+        <button id="new-rule" class="primary">＋ 添加规则</button>
+      </div>
       <div class="panel-heading"><h2 id="list-title">已授权目录</h2><span id="count">0</span></div>
       <div class="toolbar">
         <label><input id="all" type="checkbox" disabled> 全选</label>
         <span id="selection"></span>
         <button id="remove" disabled>移除所选</button>
       </div>
-      <div id="entries" aria-labelledby="list-title" tabindex="0"></div>
+      <div id="entries" aria-label="授权项目" tabindex="0"></div>
       <div id="empty" hidden><div class="empty-glyph"><i class="icon folder"></i></div><strong></strong><p></p></div>
     </section>
     <div id="status" role="status"></div>
   </main>
   <dialog id="picker" aria-labelledby="picker-title">
-    <h2 id="picker-title">选择授权命令</h2>
-    <p>工作目录</p><code id="cwd"></code>
-    <div id="options"></div>
-    <footer><button id="cancel">取消</button><button class="primary" id="confirm" disabled>授权所选命令</button></footer>
+    <form id="rule-form">
+      <h2 id="picker-title">添加命令规则</h2>
+      <fieldset><legend>添加到</legend>
+        <label><input type="radio" name="list" value="allow" checked> 白名单</label>
+        <label><input type="radio" name="list" value="deny"> 黑名单</label>
+      </fieldset>
+      <label for="pattern">命令模式</label>
+      <input id="pattern" placeholder="git *" autocomplete="off" spellcheck="false" required aria-describedby="pattern-help">
+      <p id="pattern-help">末尾的 * 匹配任意数量的参数。例如 git * 匹配 Git 的所有子命令。黑名单优先。</p>
+      <p id="rule-error" role="alert" hidden></p>
+      <footer><button type="button" id="cancel">取消</button><button class="primary" id="confirm" disabled>添加规则</button></footer>
+    </form>
   </dialog>
 </body>
 </html>

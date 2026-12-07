@@ -2,7 +2,7 @@
 
 [中文](README.md) · English
 
-Mcp-File-CMD is an Electron and TypeScript desktop assistant prototype designed to give browser-based chat apps access to local folders that users authorize. The desktop dashboard manages local folder permissions and fixed command rules. [Project plan in Chinese](a-doc/01-local-desktop-mcp.md)
+Mcp-File-CMD is an Electron and TypeScript desktop assistant prototype designed to give browser-based chat apps access to local folders that users authorize. The desktop dashboard manages local folder permissions and command allow and deny lists. [Project plan in Chinese](a-doc/01-local-desktop-mcp.md)
 
 ## Quick start
 
@@ -13,7 +13,7 @@ npm ci --registry=https://registry.npmjs.org
 npm start
 ```
 
-In the File MCP panel, choose one or more folders in the system picker. In the CMD panel, choose a working directory and select the command presets to authorize. Both lists support scrolling, bulk removal, and restoring saved grants on restart.
+In the File MCP panel, choose one or more folders in the system picker. New directories start with read and write access. Each row has separate permission checkboxes. In the CMD panel, add a command pattern to the allow or deny list. Both lists support scrolling, bulk removal, and restoring saved grants on restart.
 
 | Command | Purpose |
 | --- | --- |
@@ -23,9 +23,9 @@ In the File MCP panel, choose one or more folders in the system picker. In the C
 
 ## How the file service runs
 
-The main process starts Filesystem MCP 2.4.2 over stdio with Electron’s bundled Node.js runtime, using `--read-only` and `--confine-roots` with the authorized directories. Changing the directory list stops the old service and starts a new one. Removing the last directory pauses the service.
+The main process routes file operations to Filesystem MCP 2.4.2 stdio sessions confined to the roots with the required read, write, or combined permissions. Grants apply to descendants and overlap additively. Changes restart the service. It pauses when all permissions are off.
 
-Electron stores grants in `local-grants.json` in its user data directory. Command presets depend on the programs available locally. Each rule records the absolute executable path, fixed arguments, and working directory. Command execution and browser pairing are planned for later phases.
+Electron stores grants in `local-grants.json` in its user data directory. Existing directory grants retain read-only access. Legacy command grants retain their original program, arguments, and working directory. New command patterns use space-separated tokens with an optional final `*` matching zero or more arguments. Deny rules take precedence and unmatched commands default to denied. Command execution and browser pairing are planned for later phases.
 
 ## Official Filesystem MCP source
 

@@ -1,9 +1,9 @@
 import { realpath, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { Filesystem } from "./filesystem";
-import { addRules, commandPresets, readGrants, saveGrants } from "./grants";
-import type { CommandChoices, Dashboard, Grants, ModuleName } from "./filesystem-status";
+import { addCommandRule, readGrants, saveGrants } from "./grants";
+import type { Dashboard, Grants, ModuleName, RuleList } from "./filesystem-status";
 
 const filesystem = new Filesystem();
 let grants: Grants;
@@ -11,7 +11,6 @@ let configFile: string;
 let queue: Promise<void> = Promise.resolve();
 let quitting = false;
 let window: BrowserWindow | undefined;
-let pendingCommands: CommandChoices | null = null;
 
 function serialize<T>(operation: () => Promise<T>): Promise<T> {
   const result = queue.then(operation);
@@ -21,7 +20,8 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
 
 async function startFilesystem(): Promise<void> {
   try {
-    for (const path of grants.directories) {
+    for (const { path, read, write } of grants.directories) {
+      if (!read && !write) continue;
       if (await realpath(path) !== path || !(await stat(path)).isDirectory()) {
         throw new Error(`目录位置已变化，请移除后重新授权：${path}`);
       }
@@ -50,12 +50,12 @@ async function update(next: Grants): Promise<Dashboard> {
   return snapshot();
 }
 
-async function chooseDirectories(multiple: boolean): Promise<string[]> {
+async function chooseDirectories(): Promise<string[]> {
   if (!window) return [];
   const result = await dialog.showOpenDialog(window, {
-    title: multiple ? "选择授权给文件 MCP 的目录" : "选择命令工作目录",
-    buttonLabel: multiple ? "授权所选目录" : "选择工作目录",
-    properties: multiple ? ["openDirectory", "multiSelections"] : ["openDirectory"],
+    title: "选择授权给文件 MCP 的目录",
+    buttonLabel: "授权所选目录",
+    properties: ["openDirectory", "multiSelections"],
   });
   if (result.canceled) return [];
   return Promise.all(result.filePaths.map((path) => realpath(path)));
@@ -79,33 +79,23 @@ function installHandlers(): void {
   };
   handle("grants:load", async () => snapshot());
   handle("grants:add-directories", async () => {
-    const paths = await chooseDirectories(true);
-    return update({ ...grants, directories: [...new Set([...grants.directories, ...paths])] });
+    const paths = new Set(await chooseDirectories());
+    for (const dir of grants.directories) paths.delete(dir.path);
+    const additions = [...paths].map(path => ({ path, read: true, write: true }));
+    return update({ ...grants, directories: [...grants.directories, ...additions] });
   });
-  handle("grants:choose-commands", async () => {
-    pendingCommands = null;
-    const [cwd] = await chooseDirectories(false);
-    if (!cwd) return null;
-    pendingCommands = { cwd, presets: await commandPresets() };
-    return pendingCommands;
+  handle("grants:set-permission", async (path: string, permission: "read" | "write", enabled: boolean) => {
+    if ((permission !== "read" && permission !== "write") || typeof enabled !== "boolean"
+      || !grants.directories.some(dir => dir.path === path)) throw new Error("目录权限无效。");
+    return update({ ...grants, directories: grants.directories.map(dir =>
+      dir.path === path ? { ...dir, [permission]: enabled } : dir) });
   });
-  handle("grants:add-commands", async (keys: string[]) => {
-    if (!pendingCommands || !Array.isArray(keys) || !keys.length
-      || !keys.every((key) => pendingCommands!.presets.some((preset) => preset.key === key))) {
-      throw new Error("请重新选择要授权的命令。");
-    }
-    const { cwd, presets } = pendingCommands;
-    if (await realpath(cwd) !== cwd || !(await stat(cwd)).isDirectory()) {
-      throw new Error(`请重新选择工作目录 ${basename(cwd)}。`);
-    }
-    const result = await update({ ...grants, commands: addRules(grants.commands, presets.filter((p) => keys.includes(p.key)), cwd) });
-    pendingCommands = null;
-    return result;
-  });
+  handle("grants:add-rule", async (list: RuleList, pattern: string) =>
+    update({ ...grants, commands: addCommandRule(grants.commands, list, pattern) }));
   handle("grants:remove", async (module: ModuleName, ids: string[]) => {
     if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) throw new Error("选择无效。");
     const selected = new Set(ids);
-    if (module === "files") return update({ ...grants, directories: grants.directories.filter((dir) => !selected.has(dir)) });
+    if (module === "files") return update({ ...grants, directories: grants.directories.filter((dir) => !selected.has(dir.path)) });
     if (module === "commands") return update({ ...grants, commands: grants.commands.filter((rule) => !selected.has(rule.id)) });
     throw new Error("未知的授权类型。");
   });
@@ -125,7 +115,7 @@ function createWindow(): void {
   window.once("ready-to-show", () => window?.show());
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  window.on("closed", () => { window = undefined; pendingCommands = null; });
+  window.on("closed", () => { window = undefined; });
   void window.loadFile(join(app.getAppPath(), "ui", "index.html")).catch((error) => {
     console.error("加载设置窗口失败", error);
     app.quit();

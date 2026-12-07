@@ -1,16 +1,42 @@
-import { constants } from "node:fs";
-import { access, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
-import { delimiter, isAbsolute, join } from "node:path";
+import { readFile, rename, writeFile } from "node:fs/promises";
+import { basename, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { CommandPreset, CommandRule, Grants } from "./filesystem-status";
+import type { CommandRule, DirectoryGrant, Grants, RuleList } from "./filesystem-status";
 
-function isCommand(value: unknown): value is CommandRule {
-  if (!value || typeof value !== "object") return false;
-  const rule = value as Partial<CommandRule>;
-  return typeof rule.id === "string" && typeof rule.key === "string" && typeof rule.name === "string"
-    && typeof rule.program === "string" && isAbsolute(rule.program)
-    && typeof rule.cwd === "string" && isAbsolute(rule.cwd)
-    && Array.isArray(rule.args) && rule.args.every((arg) => typeof arg === "string");
+function invalid(): never { throw new Error("本机授权配置格式无效。"); }
+
+function directory(value: unknown): DirectoryGrant {
+  if (typeof value === "string" && isAbsolute(value)) return { path: value, read: true, write: false };
+  if (value && typeof value === "object" && "path" in value && typeof value.path === "string"
+    && isAbsolute(value.path) && "read" in value && typeof value.read === "boolean"
+    && "write" in value && typeof value.write === "boolean") {
+    return { path: value.path, read: value.read, write: value.write };
+  }
+  return invalid();
+}
+
+function normalize(pattern: string): string {
+  if (typeof pattern !== "string" || /[\r\n\0]/.test(pattern)) throw new Error("请输入单行命令模式。");
+  const trimmed = pattern.trim().replace(/\s+/g, " ");
+  if (!trimmed) throw new Error("请输入命令模式。");
+  const tokens = trimmed.split(" ");
+  if (tokens.some((token, i) => token.includes("*") && !(token === "*" && i === tokens.length - 1))) {
+    throw new Error("请将通配符 * 作为最后一个独立参数，例如 git *。");
+  }
+  return trimmed;
+}
+
+function command(value: Record<string, unknown>): CommandRule {
+  if (!value || typeof value.id !== "string") return invalid();
+  if ((value.list === "allow" || value.list === "deny") && typeof value.pattern === "string") {
+    return { id: value.id, list: value.list, pattern: normalize(value.pattern) };
+  }
+  if ((value.list === undefined || value.list === "allow") && typeof value.program === "string" && isAbsolute(value.program)
+    && typeof value.cwd === "string" && isAbsolute(value.cwd)
+    && Array.isArray(value.args) && value.args.every(arg => typeof arg === "string")) {
+    return { id: value.id, list: "allow", program: value.program, args: value.args, cwd: value.cwd };
+  }
+  return invalid();
 }
 
 export async function readGrants(file: string): Promise<Grants> {
@@ -22,12 +48,8 @@ export async function readGrants(file: string): Promise<Grants> {
     throw error;
   }
   const value = JSON.parse(data);
-  if (!value || !Array.isArray(value.directories)
-    || !value.directories.every((path: unknown) => typeof path === "string" && isAbsolute(path))
-    || !Array.isArray(value.commands) || !value.commands.every(isCommand)) {
-    throw new Error("本机授权配置格式无效。");
-  }
-  return { directories: value.directories, commands: value.commands };
+  if (!value || !Array.isArray(value.directories) || !Array.isArray(value.commands)) return invalid();
+  return { directories: value.directories.map(directory), commands: value.commands.map(command) };
 }
 
 export async function saveGrants(file: string, grants: Grants): Promise<void> {
@@ -36,36 +58,35 @@ export async function saveGrants(file: string, grants: Grants): Promise<void> {
   await rename(temp, file);
 }
 
-async function findProgram(name: string): Promise<string | undefined> {
-  const binary = process.platform === "win32" ? name + ".exe" : name;
-  for (const directory of (process.env.PATH ?? "").split(delimiter).filter(isAbsolute)) {
-    const path = join(directory, binary);
-    try {
-      await access(path, constants.X_OK);
-      if ((await stat(path)).isFile()) return await realpath(path);
-    } catch {
-      continue;
-    }
-  }
+export function addCommandRule(existing: CommandRule[], list: RuleList, input: string): CommandRule[] {
+  if (list !== "allow" && list !== "deny") throw new Error("请选择白名单或黑名单。");
+  const pattern = normalize(input);
+  if (existing.some(rule => rule.list === list && "pattern" in rule && rule.pattern === pattern)) return existing;
+  return [...existing, { list, pattern, id: randomUUID() }];
 }
 
-export async function commandPresets(): Promise<CommandPreset[]> {
-  const [git, whoami] = await Promise.all([findProgram("git"), findProgram("whoami")]);
-  const presets: CommandPreset[] = [];
-  if (git) {
-    presets.push({ key: "git-status", name: "查看仓库状态", program: git, args: ["status", "--short"] },
-      { key: "git-branch", name: "查看当前分支", program: git, args: ["branch", "--show-current"] });
-  }
-  if (whoami) presets.push({ key: "whoami", name: "查看当前用户", program: whoami, args: [] });
-  return presets;
+// Evaluate an already-tokenized invocation without interpreting it in a shell.
+function programName(value: string): string {
+  return process.platform === "win32" ? value.toLowerCase().replace(/\.exe$/, "") : value;
 }
 
-export function addRules(existing: CommandRule[], presets: CommandPreset[], cwd: string): CommandRule[] {
-  const rules = [...existing];
-  for (const preset of presets) {
-    if (rules.some((rule) => rule.program === preset.program && rule.cwd === cwd
-      && JSON.stringify(rule.args) === JSON.stringify(preset.args))) continue;
-    rules.push({ ...preset, cwd, id: randomUUID() });
+export function commandAllowed(rules: CommandRule[], program: string, args: string[], cwd: string): boolean {
+  let allowed = false;
+  for (const rule of rules) {
+    if ("pattern" in rule) {
+      const tokens = rule.pattern.split(" ");
+      const wildcard = tokens.at(-1) === "*";
+      if (wildcard) tokens.pop();
+      const name = tokens.shift();
+      if (name !== undefined) {
+        const candidate = basename(name) === name ? basename(program) : program;
+        if (programName(name) !== programName(candidate)) continue;
+      }
+      if ((!wildcard && tokens.length !== args.length) || !tokens.every((token, i) => args[i] === token)) continue;
+    } else if (rule.program !== program || rule.cwd !== cwd || rule.args.length !== args.length
+      || !rule.args.every((arg, i) => arg === args[i])) continue;
+    if (rule.list === "deny") return false;
+    allowed = true;
   }
-  return rules;
+  return allowed;
 }
