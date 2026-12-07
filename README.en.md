@@ -21,6 +21,22 @@ In the File MCP panel, choose one or more folders in the system picker. New dire
 | `npm run typecheck` | Check TypeScript types |
 | `npm run build` | Compile into `dist/` |
 
+## Installers and releases
+
+The app version comes from `package.json` and is currently `0.1.0`. To change it, run `npm version <version> --no-git-tag-version` to update both `package.json` and `package-lock.json`.
+
+- On macOS, run `npm run dist:mac` to build a `.dmg` for the current architecture. Run `npm run dist:mac -- --arm64 --x64` to build both Apple Silicon and Intel installers.
+- On Windows or macOS, run `npm run dist:win` to build the Windows x64 `.exe` installer. The installers go into `release/`. Verify Windows installation and launch on Windows.
+
+After committing the packaging configuration, tag that commit with the app version and push the tag. GitHub Actions builds on macOS and Windows runners and uploads all three installers to GitHub Releases once they are ready. You can push the tag from a Mac and let GitHub build the Windows installer.
+
+```sh
+git tag -a v0.1.0 -m "Release 0.1.0"
+git push origin v0.1.0
+```
+
+These builds ship without Apple Developer ID signing, Apple notarization, or Windows Authenticode signing. The operating system may show a security prompt when users open the installer or app.
+
 ## Connect an MCP client
 
 Open “添加说明” in the sidebar and choose Claude Desktop, Cursor, VS Code, or another local stdio client. Copy the generated configuration, merge the service entry into the client settings, and reconnect. Each client starts its own file service over stdio and uses the folder permissions saved by the dashboard. You can close the dashboard window.

@@ -1,0 +1,75 @@
+name: Build and publish installers
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }} installers
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - platform: mac
+            runner: macos-15
+            args: '-- --arm64 --x64'
+            assets: release/*.dmg
+          - platform: win
+            runner: windows-2025
+            args: ''
+            assets: release/*.exe
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Check tag version
+        run: >-
+          node -e "require('node:assert/strict').equal(process.env.GITHUB_REF_NAME,
+          'v' + require('./package.json').version, 'Tag must match package.json version')"
+      - run: npm ci
+      - run: npm run dist:${{ matrix.platform }} ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.platform }}
+          path: ${{ matrix.assets }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: installers
+          merge-multiple: true
+      - name: Create release with installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          assets=(
+            "installers/mcp-file-cmd-$version-mac-arm64.dmg"
+            "installers/mcp-file-cmd-$version-mac-x64.dmg"
+            "installers/mcp-file-cmd-$version-win-x64.exe"
+          )
+          for asset in "${assets[@]}"; do
+            if [[ ! -s "$asset" ]]; then
+              echo "Missing installer: $asset" >&2
+              exit 1
+            fi
+          done
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

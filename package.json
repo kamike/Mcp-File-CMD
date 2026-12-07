@@ -11,7 +11,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "npm run build && electron .",
-    "dev": "npm start"
+    "dev": "npm start",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.4.0",
@@ -21,6 +23,29 @@
   "devDependencies": {
     "@types/node": "24.10.1",
     "electron": "42.11.18",
+    "electron-builder": "26.18.0",
     "typescript": "5.9.3"
+  },
+  "build": {
+    "appId": "com.kamike.mcp-file-cmd",
+    "productName": "Mcp-File-CMD",
+    "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "ui/**/*"
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
+    },
+    "win": {
+      "target": "nsis"
+    }
   }
 }
