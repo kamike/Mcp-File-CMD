@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+    <title>Filesystem MCP</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script defer src="../dist/renderer.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Filesystem MCP</h1>
+      <section class="service" aria-label="服务状态">
+        <p id="startup-status" role="status">正在检查文件服务…</p>
+        <p id="service-details"></p>
+      </section>
+      <figure id="sample" hidden>
+        <figcaption>demo-files/hello.txt</figcaption>
+        <pre></pre>
+      </figure>
+    </main>
+  </body>
+</html>
