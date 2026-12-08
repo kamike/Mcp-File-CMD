@@ -40,6 +40,19 @@ git push origin v0.2.0
 
 当前构建未配置 Apple Developer ID 签名、公证或 Windows Authenticode 签名。用户打开安装包或应用时，系统可能显示安全提示。
 
+### Windows 升级、卸载和退出
+
+从 v0.2.1 起，关闭窗口后可在任务栏通知区域（含「显示隐藏的图标」）点击 Mcp-File-CMD 重新打开，也可从开始菜单重新打开。要停止桌面 HTTP 服务并退出，在窗口点击「退出软件」，或右键托盘图标选择「退出 Mcp-File-CMD」。外部客户端单独启动的 stdio 服务由该客户端管理，升级前请先断开对应连接。
+
+GitHub v0.1.0 的安装包内置了一个 NSIS 校验失败的卸载器，直接卸载和覆盖升级均会用到它。遇到此问题，结束旧版后直接运行 v0.2.1 修复安装包。安装程序按 SHA-256 识别并替换该旧卸载器，再走常规升级流程。若只想移除软件，升级完成后到 Windows「设置 → 应用 → 已安装的应用」卸载即可。旧版没有退出按钮，可在任务管理器中核对安装路径后结束 Mcp-File-CMD 的进程。
+
+GitHub v0.2.0 的内置卸载器通过 NSIS 校验。如果已安装的 **v0.2.0** 在卸载时仍出现完整性错误，可用 7-Zip 打开官方下载的同版本安装包，提取其中的 `Uninstall Mcp-File-CMD.exe`。在 PowerShell 用 `Get-FileHash -Algorithm SHA256 '文件路径'` 核对下面两个值，吻合后把提取的卸载器复制到该应用安装目录，替换同名文件，再从 Windows 设置重试。授权配置位于用户数据目录，整个修复过程无需删除配置或修改注册表。
+
+| GitHub v0.2.0 文件 | SHA-256 |
+| --- | --- |
+| `mcp-file-cmd-0.2.0-win-x64.exe` | `572f2ecc43a98045145ec662ba3eefc08f232210f724b09079b339dd19017737` |
+| 内置的 `Uninstall Mcp-File-CMD.exe` | `b049e21d27b9caec2c9096389eda8fdf38c9a5e85d5b5da0db1faf1c77d9062f` |
+
 ## 接入其他 MCP 客户端
 
 **LibreChat 网页（本机 HTTP）**。启动应用后会在 `http://localhost:17329/mcp` 监听。在「文件 MCP」中授权目录。LibreChat 会自动检测服务，也可以在网页端的「配置」中粘贴连接指南里的地址。在聊天中选择 MCP-File-CMD 后，首次调用文件工具时在桌面确认本站，授权在本次应用运行期间有效。

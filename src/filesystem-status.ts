@@ -28,6 +28,7 @@ export interface Dashboard extends Grants {
 }
 
 export interface DesktopAPI {
+  quit(): void;
   load(): Promise<Dashboard>;
   addDirectories(): Promise<Dashboard>;
   setPermission(path: string, permission: "read" | "write", enabled: boolean): Promise<Dashboard>;

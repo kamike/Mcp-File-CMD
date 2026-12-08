@@ -1,6 +1,6 @@
 {
   "name": "mcp-file-cmd",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "An Electron desktop shell for the official Filesystem MCP server",
   "homepage": "https://github.com/kamike/Mcp-File-CMD",
@@ -38,7 +38,8 @@
     },
     "files": [
       "dist/**/*",
-      "ui/**/*"
+      "ui/**/*",
+      "!ui/windows.ico"
     ],
     "mac": {
       "target": "dmg",
@@ -48,7 +49,11 @@
       "notarize": false
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "ui/windows.ico",
+      "extraResources": [
+        { "from": "ui/windows.ico", "to": "windows.ico" }
+      ]
     },
     "linux": {
       "target": "deb",

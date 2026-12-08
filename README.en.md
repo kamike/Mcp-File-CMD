@@ -40,6 +40,19 @@ git push origin v0.2.0
 
 These builds ship without Apple Developer ID signing, Apple notarization, or Windows Authenticode signing. The operating system may show a security prompt when users open the installer or app.
 
+### Windows upgrades, uninstall and quit
+
+From v0.2.1, closing the window keeps the desktop HTTP service running. Reopen the dashboard from the notification area (including hidden icons) or the Start menu. Select “退出软件” in the dashboard or “退出 Mcp-File-CMD” in the tray menu to stop the desktop service. Disconnect separately managed stdio sessions in their client before updating.
+
+The published v0.1.0 installer contains an uninstaller with an invalid NSIS checksum. Quit the old app, using Task Manager to end processes belonging to its installation if necessary, then run the v0.2.1 installer. It recognizes the affected uninstaller by SHA-256 and replaces it before upgrading. To remove the application, uninstall it in Windows Settings after the upgrade.
+
+If an installed **v0.2.0** uninstaller reports an integrity error, open the official v0.2.0 installer in 7-Zip and extract `Uninstall Mcp-File-CMD.exe`. Use PowerShell's `Get-FileHash -Algorithm SHA256` to check the installer and extracted file against the values below. Once they match, replace the same-named file in the application's install directory and retry from Windows Settings.
+
+| GitHub v0.2.0 file | SHA-256 |
+| --- | --- |
+| `mcp-file-cmd-0.2.0-win-x64.exe` | `572f2ecc43a98045145ec662ba3eefc08f232210f724b09079b339dd19017737` |
+| Embedded `Uninstall Mcp-File-CMD.exe` | `b049e21d27b9caec2c9096389eda8fdf38c9a5e85d5b5da0db1faf1c77d9062f` |
+
 ## Connect an MCP client
 
 **LibreChat web (local HTTP)**. Launch the app and grant access to a folder. LibreChat automatically checks `http://localhost:17329/mcp`. You can also copy the URL from the desktop guide into Configure. Select MCP-File-CMD in the chat and approve the site in the desktop prompt on its first file call. Approval lasts until the app quits.

@@ -108,7 +108,8 @@ footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
   .panel-heading { padding-block: 9px; }
 }
 
-#open-guide { margin: auto 0 12px; text-align: left; color: #d9e8df; background: transparent; border-color: #405f50; }
+#open-guide, #quit-app { margin-bottom: 8px; text-align: left; color: #d9e8df; background: transparent; border-color: #405f50; }
+#open-guide { margin-top: auto; }
 #guide { width: min(590px, 92vw); max-height: 88vh; overflow-y: auto; }
 .guide-heading, .copy-row { display: flex; align-items: center; gap: 12px; }
 .guide-heading { justify-content: space-between; }

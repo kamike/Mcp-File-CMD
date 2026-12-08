@@ -1,6 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } from "electron";
 import { Filesystem } from "./filesystem";
 import { addCommandRule, readGrants, saveGrants } from "./grants";
 import type { Dashboard, Grants, ModuleName, RuleList } from "./filesystem-status";
@@ -14,10 +14,11 @@ let activeWeb: Awaited<ReturnType<typeof startWebConnection>> | undefined;
 let webError = "";
 const sitePermissions = new Map<string, Promise<boolean>>();
 function approveSite(origin: string): Promise<boolean> {
+  if (quitting) return Promise.resolve(false);
   let decision = sitePermissions.get(origin);
   if (!decision) {
     decision = dialog.showMessageBox(foregroundWindow(), {
-      type: "question", buttons: ["拒绝", "允许"], defaultId: 0, cancelId: 0,
+      type: "question", buttons: ["拒绝", "允许"], defaultId: 0, cancelId: 0, signal: shutdown.signal,
       title: "允许使用本机 MCP？",
       message: origin + " 希望在聊天中访问本机 MCP 工具。",
       detail: "允许后，该站点在本次桌面应用运行期间可以访问已授权的文件和命令规则。执行命令需要逐次确认。开启规则申请后，每条申请仍需单独确认。",
@@ -65,7 +66,7 @@ async function requestRule(origin: string, rule: RuleRequest): Promise<string> {
 
 const runner = new CommandRunner(() => grants, async command => {
   if (quitting) return false;
-  const signal = AbortSignal.timeout(35_000);
+  const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(35_000)]);
   const result = await dialog.showMessageBox(foregroundWindow(), {
     type: "question", title: "本机命令执行", message: "允许本次执行 " + command.program + "？",
     detail: ["请求来源：" + command.origin, "工作目录：" + command.cwd, "程序路径：" + command.executable,
@@ -92,7 +93,9 @@ let grants: Grants;
 let configFile: string;
 let queue: Promise<void> = Promise.resolve();
 let quitting = false;
+const shutdown = new AbortController();
 let window: BrowserWindow | undefined;
+let tray: Tray | undefined;
 
 function serialize<T>(operation: () => Promise<T>): Promise<T> {
   const result = queue.then(operation);
@@ -142,6 +145,9 @@ async function chooseDirectories(): Promise<string[]> {
 }
 
 function installHandlers(): void {
+  ipcMain.on("app:quit", event => {
+    if (window && event.senderFrame === window.webContents.mainFrame) app.quit();
+  });
   // Serialize configuration writes and service restarts, including the initial load.
   const handle = (channel: string, action: (...args: any[]) => Promise<unknown>) => {
     ipcMain.handle(channel, (event, ...args) => {
@@ -198,6 +204,19 @@ function installHandlers(): void {
   });
 }
 
+function createWindowsTray(): void {
+  const icon = app.isPackaged ? join(process.resourcesPath, "windows.ico") : join(app.getAppPath(), "ui", "windows.ico");
+  tray = new Tray(icon);
+  const open = () => { if (!quitting) foregroundWindow(); };
+  tray.setToolTip("Mcp-File-CMD");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "打开本机工具台", click: open },
+    { type: "separator" },
+    { label: "退出 Mcp-File-CMD", click: () => app.quit() },
+  ]));
+  tray.on("click", open);
+}
+
 function createWindow(): void {
   window = new BrowserWindow({
     title: "本机工具台", width: 980, height: 690, minWidth: 620, minHeight: 490,
@@ -218,9 +237,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    if (app.isReady() && !window) createWindow();
-    if (window?.isMinimized()) window.restore();
-    window?.focus();
+    if (app.isReady() && !quitting) foregroundWindow();
   });
   void app.whenReady().then(() => {
     configFile = join(app.getPath("userData"), "local-grants.json");
@@ -230,16 +247,35 @@ if (!app.requestSingleInstanceLock()) {
     }).catch(error => console.error("加载文件授权失败", error));
     void serialize(listen);
     installHandlers();
+    if (process.platform === "win32") {
+      try { createWindowsTray(); }
+      catch (error) {
+        tray?.destroy();
+        tray = undefined;
+        console.error("创建系统托盘失败", error);
+      }
+    }
     createWindow();
-    app.on("activate", () => { if (!window) createWindow(); });
+    app.on("activate", () => { if (!quitting && !window) createWindow(); });
   });
-  app.on("window-all-closed", () => { /* Keep the HTTP listener available in the background. */ });
+  app.on("window-all-closed", () => {
+    if (process.platform === "win32" && !tray && !quitting) app.quit();
+  });
   app.on("before-quit", (event) => {
-    if (quitting) return;
     event.preventDefault();
+    if (quitting) return;
     quitting = true;
+    shutdown.abort();
     runner.stop();
     pendingRule?.abort();
-    void queue.then(async () => { await activeWeb?.stop(); await filesystem.stop(); }).finally(() => app.quit());
+    tray?.destroy();
+    window?.destroy();
+    // A stalled service must not leave an invisible process locking the installation.
+    const deadline = setTimeout(() => app.exit(1), 10_000);
+    void queue.then(() => Promise.allSettled([activeWeb?.stop(), filesystem.stop()])).then(results => {
+      const failed = results.some(result => result.status === "rejected");
+      clearTimeout(deadline);
+      app.exit(failed ? 1 : 0);
+    });
   });
 }

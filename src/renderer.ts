@@ -198,6 +198,7 @@ function renderGuide() {
   element("#copy-status").textContent = "";
 }
 
+button("#quit-app").onclick = () => window.desktop.quit();
 button("#open-guide").onclick = () => { renderGuide(); guide.showModal(); };
 button("#close-guide").onclick = () => guide.close();
 clientFormat.onchange = renderGuide;

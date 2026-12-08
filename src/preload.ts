@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { DesktopAPI } from "./filesystem-status";
 
 const api: DesktopAPI = {
+  quit: () => ipcRenderer.send("app:quit"),
   load: () => ipcRenderer.invoke("grants:load"),
   addDirectories: () => ipcRenderer.invoke("grants:add-directories"),
   setPermission: (path, permission, enabled) => ipcRenderer.invoke("grants:set-permission", path, permission, enabled),
