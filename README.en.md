@@ -34,17 +34,20 @@ The app version comes from `package.json`. Run `npm version <version> --no-git-t
 Save the release notes as `.github/release-notes/v<version>.md` and commit them, then create and push a tag matching the app version. GitHub Actions publishes the release once all four installers are ready.
 
 ```sh
-git tag -a v0.2.0 -m "Release 0.2.0"
-git push origin v0.2.0
+git tag -a v0.3.0 -m "Release v0.3.0"
+git push origin main
+git push origin v0.3.0
 ```
+
+The Mac walkthrough covers local checks, the Actions build, and manual publishing in GitHub. [Mac release walkthrough](README.md#在-mac-上发布-github-release)
 
 These builds ship without Apple Developer ID signing, Apple notarization, or Windows Authenticode signing. The operating system may show a security prompt when users open the installer or app.
 
 ### Windows upgrades, uninstall and quit
 
-From v0.2.1, closing the window keeps the desktop HTTP service running. Reopen the dashboard from the notification area (including hidden icons) or the Start menu. Select “退出软件” in the dashboard or “退出 Mcp-File-CMD” in the tray menu to stop the desktop service. Disconnect separately managed stdio sessions in their client before updating.
+From v0.3.0, closing the window keeps the desktop HTTP service running. Reopen the dashboard from the notification area (including hidden icons) or the Start menu. Select “退出软件” in the dashboard or “退出 Mcp-File-CMD” in the tray menu to stop the desktop service. Disconnect separately managed stdio sessions in their client before updating.
 
-The published v0.1.0 installer contains an uninstaller with an invalid NSIS checksum. Quit the old app, using Task Manager to end processes belonging to its installation if necessary, then run the v0.2.1 installer. It recognizes the affected uninstaller by SHA-256 and replaces it before upgrading. To remove the application, uninstall it in Windows Settings after the upgrade.
+The published v0.1.0 installer contains an uninstaller with an invalid NSIS checksum. Quit the old app, using Task Manager to end processes belonging to its installation if necessary, then run the v0.3.0 installer. It recognizes the affected uninstaller by SHA-256 and replaces it before upgrading. To remove the application, uninstall it in Windows Settings after the upgrade.
 
 If an installed **v0.2.0** uninstaller reports an integrity error, open the official v0.2.0 installer in 7-Zip and extract `Uninstall Mcp-File-CMD.exe`. Use PowerShell's `Get-FileHash -Algorithm SHA256` to check the installer and extracted file against the values below. Once they match, replace the same-named file in the application's install directory and retry from Windows Settings.
 

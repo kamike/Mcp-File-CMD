@@ -31,20 +31,39 @@ npm start
 - 在 Windows 或 macOS 上运行 `npm run dist:win`，生成 Windows x64 `.exe` 安装包。安装包位于 `release/`，Windows 安装与启动需要在 Windows 上验证。
 - 在 Linux x64 上运行 `npm run dist:linux`，在 `release/` 生成 `.deb` 安装包。
 
-将发布说明保存为 `.github/release-notes/v<版本号>.md` 并提交，再创建并推送与应用版本一致的标签。GitHub Actions 会在四个安装包都齐备后发布 Release。
-
-```sh
-git tag -a v0.2.0 -m "Release 0.2.0"
-git push origin v0.2.0
-```
-
 当前构建未配置 Apple Developer ID 签名、公证或 Windows Authenticode 签名。用户打开安装包或应用时，系统可能显示安全提示。
+
+### 在 Mac 上发布 GitHub Release
+
+1. 在项目根目录使用 Node.js 24 和有仓库写权限的 GitHub 账号。先运行 `git status -sb` 和 `git pull --ff-only origin main`，确认当前在 `main` 且已同步。以下命令以发布 `0.3.0` 为例，发新版时替换版本号。
+2. 更新版本并运行检查，在 `.github/release-notes/v0.3.0.md` 写好更新内容。如果要先在本机试装 Mac 包，运行 `npm run dist:mac -- --arm64 --x64`，两个 `.dmg` 会生成在 `release/`。
+
+   ```sh
+   npm version 0.3.0 --no-git-tag-version
+   npm ci
+   npm run typecheck
+   npm run build
+   node --test tests/*.test.cjs
+   ```
+
+3. 提交版本和发布说明，将标签打到要发布的提交上，再推送分支和标签。其他需要随版本发布的改动也应先提交。
+
+   ```sh
+   git add package.json package-lock.json .github/release-notes/v0.3.0.md
+   git commit -m "Release v0.3.0"
+   git tag -a v0.3.0 -m "Release v0.3.0"
+   git push origin main
+   git push origin v0.3.0
+   ```
+
+4. 打开工作流 **Build and publish installers** 中 `v0.3.0` 的运行记录。三个系统的构建和 Windows 升级、卸载测试通过后，Actions 会创建 Release 并上传两个 macOS `.dmg`、Windows x64 `.exe` 和 Linux amd64 `.deb`。如果运行失败，可打开失败步骤查看日志并重跑失败的任务。 [GitHub Actions](https://github.com/kamike/Mcp-File-CMD/actions/workflows/release.yml)
+5. 在 Releases 中打开对应版本，检查 **Assets** 下四个安装包的版本和架构。需要通过网页补建 Release 时，先确认自动发布任务已结束、同标签的 Release 尚未创建且四个安装包已构建。到 **Releases → Draft a new release** 选择已有标签，填写标题和发布说明，在 **Assets** 上传四个安装包，再点击 **Publish release**。 [GitHub Releases](https://github.com/kamike/Mcp-File-CMD/releases)
 
 ### Windows 升级、卸载和退出
 
-从 v0.2.1 起，关闭窗口后可在任务栏通知区域（含「显示隐藏的图标」）点击 Mcp-File-CMD 重新打开，也可从开始菜单重新打开。要停止桌面 HTTP 服务并退出，在窗口点击「退出软件」，或右键托盘图标选择「退出 Mcp-File-CMD」。外部客户端单独启动的 stdio 服务由该客户端管理，升级前请先断开对应连接。
+从 v0.3.0 起，关闭窗口后可在任务栏通知区域（含「显示隐藏的图标」）点击 Mcp-File-CMD 重新打开，也可从开始菜单重新打开。要停止桌面 HTTP 服务并退出，在窗口点击「退出软件」，或右键托盘图标选择「退出 Mcp-File-CMD」。外部客户端单独启动的 stdio 服务由该客户端管理，升级前请先断开对应连接。
 
-GitHub v0.1.0 的安装包内置了一个 NSIS 校验失败的卸载器，直接卸载和覆盖升级均会用到它。遇到此问题，结束旧版后直接运行 v0.2.1 修复安装包。安装程序按 SHA-256 识别并替换该旧卸载器，再走常规升级流程。若只想移除软件，升级完成后到 Windows「设置 → 应用 → 已安装的应用」卸载即可。旧版没有退出按钮，可在任务管理器中核对安装路径后结束 Mcp-File-CMD 的进程。
+GitHub v0.1.0 的安装包内置了一个 NSIS 校验失败的卸载器，直接卸载和覆盖升级均会用到它。遇到此问题，结束旧版后直接运行 v0.3.0 安装包。安装程序按 SHA-256 识别并替换该旧卸载器，再走常规升级流程。若只想移除软件，升级完成后到 Windows「设置 → 应用 → 已安装的应用」卸载即可。旧版没有退出按钮，可在任务管理器中核对安装路径后结束 Mcp-File-CMD 的进程。
 
 GitHub v0.2.0 的内置卸载器通过 NSIS 校验。如果已安装的 **v0.2.0** 在卸载时仍出现完整性错误，可用 7-Zip 打开官方下载的同版本安装包，提取其中的 `Uninstall Mcp-File-CMD.exe`。在 PowerShell 用 `Get-FileHash -Algorithm SHA256 '文件路径'` 核对下面两个值，吻合后把提取的卸载器复制到该应用安装目录，替换同名文件，再从 Windows 设置重试。授权配置位于用户数据目录，整个修复过程无需删除配置或修改注册表。
 
