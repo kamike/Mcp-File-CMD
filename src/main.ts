@@ -1,12 +1,39 @@
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, clipboard, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { Filesystem } from "./filesystem";
 import { addCommandRule, readGrants, saveGrants } from "./grants";
 import type { Dashboard, Grants, ModuleName, RuleList } from "./filesystem-status";
 import { startWebConnection } from "./web-connection";
 
 let activeWeb: Awaited<ReturnType<typeof startWebConnection>> | undefined;
+let webError = "";
+const sitePermissions = new Map<string, Promise<boolean>>();
+function approveSite(origin: string): Promise<boolean> {
+  let decision = sitePermissions.get(origin);
+  if (!decision) {
+    decision = dialog.showMessageBox({
+      type: "question", buttons: ["拒绝", "允许"], defaultId: 0, cancelId: 0,
+      title: "允许使用文件 MCP？",
+      message: origin + " 希望在聊天中调用本机文件工具。",
+      detail: "允许后，该站点在本次桌面应用运行期间可以按你勾选的读写权限访问授权目录。",
+    }).then(({ response }) => response === 1);
+    sitePermissions.set(origin, decision);
+    void decision.then(allowed => { if (!allowed) sitePermissions.delete(origin); },
+      () => sitePermissions.delete(origin));
+  }
+  return decision;
+}
+async function listen(): Promise<void> {
+  if (quitting) return;
+  try {
+    activeWeb = await startWebConnection(app.getVersion(), filesystem, approveSite);
+    webError = "";
+  } catch (error) {
+    webError = "无法开启本机 HTTP 服务：" + (error instanceof Error ? error.message : String(error));
+    setTimeout(() => { if (!quitting) void serialize(listen); }, 3000).unref();
+  }
+}
 const filesystem = new Filesystem();
 let grants: Grants;
 let configFile: string;
@@ -27,7 +54,7 @@ async function startFilesystem(): Promise<void> {
 function snapshot(): Dashboard {
   return {
     ...grants,
-    web: activeWeb && { origin: activeWeb.info.origin, url: activeWeb.info.url, lastRequest: activeWeb.info.lastRequest },
+    webError,
     filesystem: filesystem.status,
     connection: {
       command: process.execPath,
@@ -99,19 +126,6 @@ function installHandlers(): void {
     if (module === "commands") return update({ ...grants, commands: grants.commands.filter((rule) => !selected.has(rule.id)) });
     throw new Error("未知的授权类型。");
   });
-  handle("web:start", async (site: string) => {
-    if (!activeWeb) activeWeb = await startWebConnection(site, app.getVersion(), filesystem);
-    return snapshot();
-  });
-  handle("web:copy-token", async () => {
-    if (!activeWeb) throw new Error("请先启动网页连接。");
-    clipboard.writeText(activeWeb.info.token);
-  });
-  handle("web:stop", async () => {
-    await activeWeb?.stop();
-    activeWeb = undefined;
-    return snapshot();
-  });
   handle("filesystem:retry", async () => {
     await filesystem.stop();
     await startFilesystem();
@@ -145,11 +159,16 @@ if (!app.requestSingleInstanceLock()) {
   });
   void app.whenReady().then(() => {
     configFile = join(app.getPath("userData"), "local-grants.json");
+    void serialize(listen);
+    void serialize(async () => {
+      grants = await readGrants(configFile);
+      await startFilesystem();
+    }).catch(error => console.error("加载文件授权失败", error));
     installHandlers();
     createWindow();
     app.on("activate", () => { if (!window) createWindow(); });
   });
-  app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+  app.on("window-all-closed", () => { /* Keep the HTTP listener available in the background. */ });
   app.on("before-quit", (event) => {
     if (quitting) return;
     event.preventDefault();

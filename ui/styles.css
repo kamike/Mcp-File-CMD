@@ -121,5 +121,5 @@ footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 #guide summary { cursor: pointer; font-weight: 600; }
 #guide .cmd-note { border-top: 1px solid var(--edge); padding-top: 10px; }
 
-#web-origin { width: min(100%, 26em); padding: 7px; margin: 5px 0; }
-#web-guide code, #web-diagnostic, #token-status { overflow-wrap: anywhere; }
+
+#web-url { overflow-wrap: anywhere; user-select: all; }

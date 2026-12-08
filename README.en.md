@@ -39,9 +39,9 @@ These builds ship without Apple Developer ID signing, Apple notarization, or Win
 
 ## Connect an MCP client
 
-**LibreChat web (local HTTP)**. Grant a folder on the browser’s computer. Open “连接指南 → LibreChat 网页”, enter the site origin shown on LibreChat’s Mcp-File-CMD card and start the connection. Keep the app running. Click “复制令牌”, open Configure on the card, use `http://localhost:17329/mcp` (or `http://127.0.0.1:17329/mcp`), paste the token and test the connection to list authorized file tools. Stopping the connection revokes the token.
+**LibreChat web (local HTTP)**. Launch the app and grant access to a folder. LibreChat automatically checks `http://localhost:17329/mcp`. You can also copy the URL from the desktop guide into Configure. Select MCP-File-CMD in the chat and approve the site in the desktop prompt on its first file call. Approval lasts until the app quits.
 
-For HTTP 401, copy the current token. For a browser network error, check the last request (“查看最近请求”) in the desktop guide. If the origin was rejected, stop the connection and restart with the exact site origin. If no request arrived, check the browser’s local network permission. When LibreChat enforces CSP, include the chosen loopback URL in `CSP_CONNECT_SRC_EXTRA`.
+Desktop web origins: `https://chat.ai2save.com`, `http://localhost:3080`, `http://127.0.0.1:3080`, `http://localhost:3091`, `http://127.0.0.1:3091`. Set `LIBRECHAT_WEB_ORIGINS` to a comma-separated list of additional exact site origins for other deployments.
 
 **Local clients (stdio)**. Open “连接指南” in the sidebar and choose Claude Desktop, Cursor, VS Code, or another local stdio client. Copy the generated configuration, merge the service entry into the client settings, and reconnect. Each client starts its own file service over stdio and uses the folder permissions saved by the dashboard. You can close the dashboard window.
 

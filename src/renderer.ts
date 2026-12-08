@@ -125,7 +125,7 @@ function render() {
   syncSelection();
 
   const fs = data?.filesystem;
-  const error = failure || (files && fs?.state === "error" ? fs.message : "");
+  const error = failure || data?.webError || (files && fs?.state === "error" ? fs.message : "");
   element("#feedback").hidden = !error;
   element("#feedback span").textContent = error;
   button("#retry").hidden = !!data && !(files && fs?.state === "error");
@@ -179,20 +179,7 @@ function renderGuide() {
   const format = clientFormat.value;
   element("#web-guide").hidden = format !== "web";
   element("#stdio-guide").hidden = format === "web";
-  if (format === "web") {
-    const web = data?.web;
-    const origin = element<HTMLInputElement>("#web-origin");
-    if (web) origin.value = web.origin;
-    origin.disabled = !!web || busy;
-    button("#web-toggle").textContent = web ? "停止网页连接" : "启动网页连接";
-    button("#web-toggle").disabled = busy || !data;
-    button("#web-check").hidden = !web;
-    button("#web-check").disabled = busy;
-    element("#web-diagnostic").textContent = web?.lastRequest ?? "";
-    button("#copy-token").disabled = busy || !web;
-    element("#web-status").textContent = failure || (web ? "网页连接已启动 · " + web.url : "网页连接未启动");
-    return;
-  }
+  if (format === "web") return;
   element("#config-location").textContent = locations[format];
   const config = data?.connection;
   const server = format === "vscode" ? { type: "stdio", ...config } : config;
@@ -207,19 +194,13 @@ function renderGuide() {
 button("#open-guide").onclick = () => { renderGuide(); guide.showModal(); };
 button("#close-guide").onclick = () => guide.close();
 clientFormat.onchange = renderGuide;
-button("#web-check").onclick = () => void perform(async () => { data = await window.desktop.load(); });
-button("#web-toggle").onclick = () => void perform(async () => {
-  element("#token-status").textContent = "";
-  data = data?.web ? await window.desktop.stopWeb()
-    : await window.desktop.startWeb(element<HTMLInputElement>("#web-origin").value.trim());
-});
-button("#copy-token").onclick = async () => {
-  if (!data?.web) return;
+button("#copy-url").onclick = async () => {
+  const status = element("#url-status");
   try {
-    await window.desktop.copyWebToken();
-    element("#token-status").textContent = "已复制，回到 LibreChat 粘贴。";
-  } catch (error) {
-    element("#token-status").textContent = "复制失败：" + message(error);
+    await navigator.clipboard.writeText(element("#web-url").textContent!);
+    status.textContent = "已复制";
+  } catch {
+    status.textContent = "请选中地址并手动复制。";
   }
 };
 button("#copy-config").onclick = async () => {

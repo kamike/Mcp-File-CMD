@@ -21,7 +21,7 @@ export interface Grants {
 }
 
 export interface Dashboard extends Grants {
-  web?: { origin: string; url: string; lastRequest: string };
+  webError?: string;
   filesystem: FilesystemStatus;
   connection: { command: string; args: string[]; env: { ELECTRON_RUN_AS_NODE: string } };
 }
@@ -32,8 +32,5 @@ export interface DesktopAPI {
   setPermission(path: string, permission: "read" | "write", enabled: boolean): Promise<Dashboard>;
   addRule(list: RuleList, pattern: string): Promise<Dashboard>;
   remove(module: ModuleName, ids: string[]): Promise<Dashboard>;
-  startWeb(site: string): Promise<Dashboard>;
-  copyWebToken(): Promise<void>;
-  stopWeb(): Promise<Dashboard>;
   retry(): Promise<Dashboard>;
 }
