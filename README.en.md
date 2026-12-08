@@ -23,16 +23,19 @@ In the File MCP panel, choose one or more folders in the system picker. New dire
 
 ## Installers and releases
 
-The app version comes from `package.json` and is currently `0.1.0`. To change it, run `npm version <version> --no-git-tag-version` to update both `package.json` and `package-lock.json`.
+Download the Windows x64 `.exe`, the macOS Apple Silicon or Intel `.dmg`, or the Linux x64 `.deb` for Debian and Ubuntu from [GitHub Releases](https://github.com/kamike/Mcp-File-CMD/releases/latest).
+
+The app version comes from `package.json`. Run `npm version <version> --no-git-tag-version` to update both `package.json` and `package-lock.json`.
 
 - On macOS, run `npm run dist:mac` to build a `.dmg` for the current architecture. Run `npm run dist:mac -- --arm64 --x64` to build both Apple Silicon and Intel installers.
 - On Windows or macOS, run `npm run dist:win` to build the Windows x64 `.exe` installer. The installers go into `release/`. Verify Windows installation and launch on Windows.
+- On Linux x64, run `npm run dist:linux` to build the `.deb` installer in `release/`.
 
-After committing the packaging configuration, tag that commit with the app version and push the tag. GitHub Actions builds on macOS and Windows runners and uploads all three installers to GitHub Releases once they are ready. You can push the tag from a Mac and let GitHub build the Windows installer.
+Save the release notes as `.github/release-notes/v<version>.md` and commit them, then create and push a tag matching the app version. GitHub Actions publishes the release once all four installers are ready.
 
 ```sh
-git tag -a v0.1.0 -m "Release 0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "Release 0.2.0"
+git push origin v0.2.0
 ```
 
 These builds ship without Apple Developer ID signing, Apple notarization, or Windows Authenticode signing. The operating system may show a security prompt when users open the installer or app.

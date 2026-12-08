@@ -1,8 +1,9 @@
 {
   "name": "mcp-file-cmd",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "An Electron desktop shell for the official Filesystem MCP server",
+  "homepage": "https://github.com/kamike/Mcp-File-CMD",
   "main": "dist/main.js",
   "engines": {
     "node": ">=24"
@@ -13,7 +14,8 @@
     "start": "npm run build && electron .",
     "dev": "npm start",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
-    "dist:win": "npm run build && electron-builder --win --x64 --publish never"
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --x64 --publish never"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.4.0",
@@ -47,6 +49,11 @@
     },
     "win": {
       "target": "nsis"
+    },
+    "linux": {
+      "target": "deb",
+      "category": "Utility",
+      "maintainer": "kamike <kamike@users.noreply.github.com>"
     }
   }
 }

@@ -23,16 +23,19 @@ npm start
 
 ## 安装包与发布
 
-应用版本来自 `package.json`。当前版本是 `0.1.0`。以后改版时运行 `npm version <版本号> --no-git-tag-version`，会同时更新 `package.json` 和 `package-lock.json`。
+在 [GitHub Releases](https://github.com/kamike/Mcp-File-CMD/releases/latest) 下载 Windows x64 `.exe`、macOS Apple Silicon 或 Intel `.dmg`，以及适用于 Debian、Ubuntu 的 Linux x64 `.deb`。
+
+应用版本来自 `package.json`。以后改版时运行 `npm version <版本号> --no-git-tag-version`，会同时更新 `package.json` 和 `package-lock.json`。
 
 - 在 macOS 上运行 `npm run dist:mac`，为当前架构生成 `.dmg`。要同时打包 Apple Silicon 和 Intel，运行 `npm run dist:mac -- --arm64 --x64`。
 - 在 Windows 或 macOS 上运行 `npm run dist:win`，生成 Windows x64 `.exe` 安装包。安装包位于 `release/`，Windows 安装与启动需要在 Windows 上验证。
+- 在 Linux x64 上运行 `npm run dist:linux`，在 `release/` 生成 `.deb` 安装包。
 
-将打包配置提交后，在该提交上创建并推送与应用版本一致的标签。GitHub Actions 会分别在 macOS 和 Windows runner 上构建，三个安装包都齐备后，自动将它们上传到 GitHub Releases。可以在 Mac 上完成推送，由 GitHub 提供 Windows 构建环境。
+将发布说明保存为 `.github/release-notes/v<版本号>.md` 并提交，再创建并推送与应用版本一致的标签。GitHub Actions 会在四个安装包都齐备后发布 Release。
 
 ```sh
-git tag -a v0.1.0 -m "Release 0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "Release 0.2.0"
+git push origin v0.2.0
 ```
 
 当前构建未配置 Apple Developer ID 签名、公证或 Windows Authenticode 签名。用户打开安装包或应用时，系统可能显示安全提示。
