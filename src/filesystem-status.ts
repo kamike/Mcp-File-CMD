@@ -16,6 +16,7 @@ export type CommandRule =
   | { id: string; list: "allow"; program: string; args: string[]; cwd: string };
 
 export interface Grants {
+  ruleRequests: boolean;
   directories: DirectoryGrant[];
   commands: CommandRule[];
 }
@@ -30,6 +31,9 @@ export interface DesktopAPI {
   load(): Promise<Dashboard>;
   addDirectories(): Promise<Dashboard>;
   setPermission(path: string, permission: "read" | "write", enabled: boolean): Promise<Dashboard>;
+  openDirectory(path: string): Promise<void>;
+  setRuleRequests(enabled: boolean): Promise<Dashboard>;
+  onRulesChanged(callback: () => void): void;
   addRule(list: RuleList, pattern: string): Promise<Dashboard>;
   remove(module: ModuleName, ids: string[]): Promise<Dashboard>;
   retry(): Promise<Dashboard>;

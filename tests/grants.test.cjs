@@ -33,6 +33,7 @@ test("saved configuration migrates without broadening legacy grants", async t =>
   const grants = await readGrants(file);
   assert.deepEqual(grants.directories, [{ path: dir, read: true, write: false }]);
   assert.equal(grants.commands[0].cwd, dir);
+  assert.equal(grants.ruleRequests, false);
   grants.commands = addCommandRule(grants.commands, "deny", "git push *");
   await saveGrants(file, grants);
   assert.deepEqual(await readGrants(file), grants);

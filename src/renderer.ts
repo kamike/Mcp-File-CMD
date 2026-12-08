@@ -58,13 +58,17 @@ function selectionBox(id: string, name: string) {
 
 function directoryRow(dir: DirectoryItem) {
   const row = make("div", "entry");
-  const select = make("label", "dir-select");
+  const open = make("button", "dir-select");
+  open.type = "button";
+  open.title = "在系统文件管理器中打开 " + dir.path;
+  open.disabled = busy;
+  open.onclick = () => void perform(() => window.desktop.openDirectory(dir.path));
   const tile = make("span", "tile");
   tile.append(make("i", "icon folder"));
   const info = make("span", "entry-info");
   info.append(make("strong", "", baseName(dir.path)), make("code", "", dir.path));
-  select.append(selectionBox(dir.path, dir.path), tile, info);
-  row.append(select);
+  open.append(tile, info);
+  row.append(selectionBox(dir.path, dir.path), open);
   for (const permission of ["read", "write"] as const) {
     const label = make("label", "permission");
     const check = make("input", "");
@@ -103,6 +107,9 @@ function render() {
   });
   element("header").hidden = element(".breadcrumb").hidden = element(".panel-heading").hidden = !files;
   element("#command-bar").hidden = files;
+  const requests = element<HTMLInputElement>("#rule-requests");
+  requests.disabled = busy || !data;
+  requests.checked = data?.ruleRequests ?? false;
   button("#add").disabled = button("#new-rule").disabled = busy || !data;
   document.querySelectorAll<HTMLButtonElement>("[data-list]").forEach(tab => {
     tab.disabled = busy;
@@ -224,6 +231,13 @@ button("#retry").onclick = () => void perform(async () => {
   data = await (data ? window.desktop.retry() : window.desktop.load());
 });
 button("#add").onclick = () => void perform(async () => { data = await window.desktop.addDirectories(); });
+element<HTMLInputElement>("#rule-requests").onchange = event => {
+  const enabled = (event.currentTarget as HTMLInputElement).checked;
+  void perform(async () => { data = await window.desktop.setRuleRequests(enabled); });
+};
+window.desktop.onRulesChanged(() => {
+  void window.desktop.load().then(state => { data = state; render(); }).catch(error => { failure = message(error); render(); });
+});
 button("#new-rule").onclick = () => {
   pattern.value = "";
   element<HTMLInputElement>(`input[name=list][value=${list}]`).checked = true;

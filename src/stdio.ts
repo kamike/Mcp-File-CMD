@@ -2,6 +2,7 @@ import { isAbsolute } from "node:path";
 import { Server } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { Filesystem } from "./filesystem";
+import { callCommandTool, commandTools, type CommandContext } from "./command-tools";
 import { readGrants } from "./grants";
 
 const configFile = process.argv[2];
@@ -15,26 +16,26 @@ serveStdio(() => {
   let queue = Promise.resolve();
 
   // Re-read grants before each request, including requests queued during a permission change.
-  function withGrants<T>(action: () => Promise<T>) {
+  function withGrants<T>(action: (context: CommandContext) => Promise<T>) {
     const result = queue.then(async () => {
-      const { directories } = await readGrants(configFile);
+      const grants = await readGrants(configFile);
+      const { directories } = grants;
       const current = JSON.stringify(directories);
       if (current !== previous || filesystem.status.state === "error") {
         await filesystem.stop();
         await filesystem.start(directories, version);
         previous = current;
       }
-      if (filesystem.status.state === "error") throw new Error(filesystem.status.message);
-      return action();
+      return action({ grants });
     });
     queue = result.then(() => {}, () => {});
     return result;
   }
 
-  server.setRequestHandler("tools/list", () => withGrants(async () => ({ tools: await filesystem.listTools() })));
+  server.setRequestHandler("tools/list", () => withGrants(async ctx => ({ tools: [...await filesystem.listTools(), ...commandTools(ctx)] })));
   server.setRequestHandler("tools/call", async ({ params }) => {
     try {
-      return await withGrants(() => filesystem.callTool(params.name, params.arguments ?? {}));
+      return await withGrants(async ctx => callCommandTool(params.name, params.arguments ?? {}, ctx) ?? filesystem.callTool(params.name, params.arguments ?? {}));
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] };
     }

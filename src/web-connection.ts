@@ -3,6 +3,8 @@ import { localhostHostValidation, toNodeHandler } from "@modelcontextprotocol/no
 import { createMcpHandler, Server } from "@modelcontextprotocol/server";
 import type { Filesystem } from "./filesystem";
 
+import { callCommandTool, commandTools, type CommandContext } from "./command-tools";
+
 export const webUrl = "http://localhost:17329/mcp";
 const origins = new Set([
   "https://chat.ai2save.com", "http://localhost:3080", "http://127.0.0.1:3080",
@@ -10,16 +12,17 @@ const origins = new Set([
   ...(process.env.LIBRECHAT_WEB_ORIGINS ?? "").split(",").map(site => site.trim()).filter(Boolean),
 ]);
 
-export async function startWebConnection(version: string, files: Filesystem, approve: (origin: string) => Promise<boolean>) {
+export async function startWebConnection(version: string, files: Filesystem, approve: (origin: string) => Promise<boolean>,
+  commands: (origin: string) => CommandContext, port = 17329) {
   const validateHost = localhostHostValidation();
   function handler(origin: string) {
     const mcp = createMcpHandler(() => {
       const server = new Server({ name: "mcp-file-cmd", version }, { capabilities: { tools: {} } });
-      server.setRequestHandler("tools/list", async () => ({ tools: await files.listTools() }));
+      server.setRequestHandler("tools/list", async () => ({ tools: [...await files.listTools(), ...commandTools(commands(origin))] }));
       server.setRequestHandler("tools/call", async ({ params }) => {
         try {
-          if (!await approve(origin)) throw new Error("用户未允许此站点调用文件工具。");
-          return await files.callTool(params.name, params.arguments ?? {});
+          if (!await approve(origin)) throw new Error("用户未允许此站点调用本机工具。");
+          return await (callCommandTool(params.name, params.arguments ?? {}, commands(origin)) ?? files.callTool(params.name, params.arguments ?? {}));
         } catch (error) {
           return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] };
         }
@@ -46,7 +49,6 @@ export async function startWebConnection(version: string, files: Filesystem, app
       return;
     }
     if (req.method !== "POST") return void res.writeHead(405, { Allow: "POST, OPTIONS" }).end();
-    if (files.status.state === "error") return void res.writeHead(503).end();
     let service = handlers.get(origin);
     if (!service) { service = handler(origin); handlers.set(origin, service); }
     void service.handle(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
@@ -54,13 +56,14 @@ export async function startWebConnection(version: string, files: Filesystem, app
   try {
     await new Promise<void>((resolve, reject) => {
       listener.once("error", reject);
-      listener.listen(17329, "127.0.0.1", () => { listener.off("error", reject); resolve(); });
+      listener.listen(port, "127.0.0.1", () => { listener.off("error", reject); resolve(); });
     });
   } catch (error) {
     await Promise.all([...handlers.values()].map(service => service.close()));
     throw error;
   }
   return {
+    port: (listener.address() as import("node:net").AddressInfo).port,
     async stop() {
       const closed = new Promise<void>(resolve => listener.close(() => resolve()));
       listener.closeAllConnections();

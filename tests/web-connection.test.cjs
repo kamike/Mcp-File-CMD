@@ -1,31 +1,62 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { startWebConnection, webUrl } = require("../dist/web-connection");
+const { Client } = require("@modelcontextprotocol/client");
+const { StreamableHTTPClientTransport } = require("@modelcontextprotocol/client");
+const { startWebConnection } = require("../dist/web-connection");
+const { addCommandRule } = require("../dist/grants");
 
-test("web discovery and file calls require an approved origin", async t => {
+test("LibreChat discovers command policy and can request changes only when enabled and approved", async t => {
   const origin = "http://localhost:3080";
   const files = { status: { state: "paused" }, listTools: async () => [], callTool: async name => ({ content: [{ type: "text", text: name }] }) };
-  let allowed = false;
-  const approve = async site => allowed && site === origin;
-  const connection = await startWebConnection("1", files, approve);
+  const grants = { directories: [], commands: addCommandRule(addCommandRule([], "allow", "git *"), "deny", "git push *"), ruleRequests: false };
+  let allowed = false, confirmed = false, prompts = 0;
+  const connection = await startWebConnection("1", files, async site => allowed && site === origin, () => ({
+    grants, request: async ({ list, pattern }) => {
+      prompts++;
+      if (!confirmed) return "拒绝";
+      grants.commands = addCommandRule(grants.commands, list, pattern);
+      return "已批准";
+    },
+  }), 0);
   t.after(() => connection.stop());
-  const endpoint = webUrl.replace("localhost", "127.0.0.1");
-  const headers = { origin,
-    accept: "application/json, text/event-stream", "content-type": "application/json" };
-  const post = (method, overrides = {}, suffix = "") => fetch(endpoint + suffix, {
-    method: "POST", headers: { ...headers, ...overrides },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: method === "tools/call" ? { name: "list_allowed_directories", arguments: {} } : {} }),
-  });
+  const endpoint = new URL("http://127.0.0.1:" + connection.port + "/mcp");
+  const client = new Client({ name: "librechat-test", version: "1" });
+  await client.connect(new StreamableHTTPClientTransport(endpoint, { requestInit: { headers: { origin } } }));
+  t.after(() => client.close());
+  const names = async () => (await client.listTools()).tools.map(t => t.name);
+  const call = (name, args = {}) => client.callTool({ name, arguments: args });
+  const request = (reason, list = "allow") => call("request_command_rule", { list, pattern: "npm install *", reason });
+  const policy = async () => JSON.parse((await call("list_command_rules")).content[0].text);
+  assert.deepEqual(await names(), ["list_command_rules", "check_command_rule"]);
+  assert.equal((await call("list_command_rules")).isError, true);
+  allowed = true;
+  assert.deepEqual(await policy(), { allow: ["git *"], deny: ["git push *"], requestsEnabled: false });
+  const check = async (...args) => (await call("check_command_rule", { program: "git", args })).content[0].text;
+  assert.equal(await check("status"), "allow");
+  assert.equal(await check("push", "origin"), "deny");
+  assert.equal((await request("安装本项目清单中声明的依赖")).isError, true);
+  grants.ruleRequests = true;
+  assert.ok((await names()).includes("request_command_rule"));
+  assert.equal((await request("  ")).isError, true);
+  assert.equal(prompts, 0);
+  const reason = "安装项目清单中声明的依赖，以便运行其测试。";
+  assert.match((await request(reason)).content[0].text, /拒绝/);
+  assert.deepEqual((await policy()).allow, ["git *"]);
+  confirmed = true;
+  for (const list of ["allow", "deny"]) {
+    assert.match((await request(reason, list)).content[0].text, /已批准/);
+    assert.ok((await policy())[list].includes("npm install *"));
+  }
+  await request(reason);
+  assert.equal(prompts, 3);
+  grants.ruleRequests = false;
+  assert.equal((await request(reason)).isError, true);
   const preflight = await fetch(endpoint, { method: "OPTIONS", headers: { origin } });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
-  assert.equal((await post("tools/list", { origin: "http://localhost:3081" })).status, 403);
-  assert.match(await (await post("tools/call")).text(), /未允许/);
-  allowed = true;
-  assert.match(await (await post("tools/call")).text(), /list_allowed_directories/);
-  assert.equal((await post("tools/list", {}, "/wrong")).status, 404);
-  assert.equal((await post("tools/list")).status, 200);
-  await assert.rejects(startWebConnection("1", files, approve), /17329/);
+  assert.equal((await fetch(endpoint, { headers: { origin: "http://localhost:3081" } })).status, 403);
+  assert.equal((await fetch(endpoint + "/wrong", { headers: { origin } })).status, 404);
+  await assert.rejects(startWebConnection("1", files, async () => false, () => ({ grants }), connection.port), /EADDRINUSE/);
   files.status = { state: "error", message: "test error" };
-  assert.equal((await post("tools/list")).status, 503);
+  assert.ok((await names()).includes("list_command_rules"));
 });

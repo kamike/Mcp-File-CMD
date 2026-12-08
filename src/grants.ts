@@ -15,7 +15,7 @@ function directory(value: unknown): DirectoryGrant {
   return invalid();
 }
 
-function normalize(pattern: string): string {
+export function normalizePattern(pattern: string): string {
   if (typeof pattern !== "string" || /[\r\n\0]/.test(pattern)) throw new Error("请输入单行命令模式。");
   const trimmed = pattern.trim().replace(/\s+/g, " ");
   if (!trimmed) throw new Error("请输入命令模式。");
@@ -29,7 +29,7 @@ function normalize(pattern: string): string {
 function command(value: Record<string, unknown>): CommandRule {
   if (!value || typeof value.id !== "string") return invalid();
   if ((value.list === "allow" || value.list === "deny") && typeof value.pattern === "string") {
-    return { id: value.id, list: value.list, pattern: normalize(value.pattern) };
+    return { id: value.id, list: value.list, pattern: normalizePattern(value.pattern) };
   }
   if ((value.list === undefined || value.list === "allow") && typeof value.program === "string" && isAbsolute(value.program)
     && typeof value.cwd === "string" && isAbsolute(value.cwd)
@@ -44,12 +44,12 @@ export async function readGrants(file: string): Promise<Grants> {
   try {
     data = await readFile(file, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { directories: [], commands: [] };
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { directories: [], commands: [], ruleRequests: false };
     throw error;
   }
   const value = JSON.parse(data);
   if (!value || !Array.isArray(value.directories) || !Array.isArray(value.commands)) return invalid();
-  return { directories: value.directories.map(directory), commands: value.commands.map(command) };
+  return { directories: value.directories.map(directory), commands: value.commands.map(command), ruleRequests: value.ruleRequests === true };
 }
 
 export async function saveGrants(file: string, grants: Grants): Promise<void> {
@@ -60,7 +60,7 @@ export async function saveGrants(file: string, grants: Grants): Promise<void> {
 
 export function addCommandRule(existing: CommandRule[], list: RuleList, input: string): CommandRule[] {
   if (list !== "allow" && list !== "deny") throw new Error("请选择白名单或黑名单。");
-  const pattern = normalize(input);
+  const pattern = normalizePattern(input);
   if (existing.some(rule => rule.list === list && "pattern" in rule && rule.pattern === pattern)) return existing;
   return [...existing, { list, pattern, id: randomUUID() }];
 }
@@ -70,7 +70,7 @@ function programName(value: string): string {
   return process.platform === "win32" ? value.toLowerCase().replace(/\.exe$/, "") : value;
 }
 
-export function commandAllowed(rules: CommandRule[], program: string, args: string[], cwd: string): boolean {
+export function commandDecision(rules: CommandRule[], program: string, args: string[], cwd: string): "allow" | "deny" | "unmatched" {
   let allowed = false;
   for (const rule of rules) {
     if ("pattern" in rule) {
@@ -85,8 +85,12 @@ export function commandAllowed(rules: CommandRule[], program: string, args: stri
       if ((!wildcard && tokens.length !== args.length) || !tokens.every((token, i) => args[i] === token)) continue;
     } else if (rule.program !== program || rule.cwd !== cwd || rule.args.length !== args.length
       || !rule.args.every((arg, i) => arg === args[i])) continue;
-    if (rule.list === "deny") return false;
+    if (rule.list === "deny") return "deny";
     allowed = true;
   }
-  return allowed;
+  return allowed ? "allow" : "unmatched";
+}
+
+export function commandAllowed(rules: CommandRule[], program: string, args: string[], cwd: string): boolean {
+  return commandDecision(rules, program, args, cwd) === "allow";
 }

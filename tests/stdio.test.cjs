@@ -37,6 +37,6 @@ test("external stdio client discovers authorized tools and observes changes on t
   const write = () => client.callTool({ name: "write_file", arguments: { path: sample, content: "updated" } });
   assert.equal((await write()).isError, true);
   await grant(false, false);
-  assert.deepEqual(await names(), []);
+  assert.deepEqual(await names(), ["list_command_rules", "check_command_rule"]);
   assert.equal((await write()).isError, true);
 });

@@ -33,6 +33,7 @@
           <button data-list="allow" aria-pressed="true">白名单 <span></span></button>
           <button data-list="deny" aria-pressed="false">黑名单 <span></span></button>
         </div>
+        <label><input type="checkbox" id="rule-requests" disabled> 允许网页申请添加命令规则</label>
         <button id="new-rule" class="primary">＋ 添加规则</button>
       </div>
       <div class="panel-heading"><h2 id="list-title">已授权目录</h2><span id="count">0</span></div>
@@ -75,7 +76,7 @@
       <p>启动失败时，核对 command、args 和 env 是否完整，并确认客户端与工具台在同一台电脑上运行。LibreChat 网页请选择上方的「LibreChat 网页（本机 HTTP）」。</p>
       <p>列表为空或操作被拒绝时，检查对应目录的读写权限。权限修改会在下一次调用时读取，客户端若缓存了工具列表，请重新连接。</p>
     </details>
-    <p class="cmd-note"><strong>CMD 命令 MCP</strong> 当前仅支持管理命令规则，尚未提供可供客户端调用的命令执行工具。</p>
+    <p class="cmd-note"><strong>CMD 命令 MCP</strong> 可查询当前名单和检查命令是否匹配。在网页连接中开启规则申请后，用户可在桌面逐条审批。</p>
     </section>
   </dialog>
   <dialog id="picker" aria-labelledby="picker-title">

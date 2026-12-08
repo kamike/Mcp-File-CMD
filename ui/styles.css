@@ -73,9 +73,9 @@ code { font-family: "IBM Plex Mono", ui-monospace, monospace; }
 dialog { border: 1px solid var(--edge); border-radius: 14px; width: min(450px,90vw); padding: 24px; color: inherit; box-shadow: 0 16px 60px #112b2630; }
 dialog::backdrop { background: #18312966; }
 dialog p { margin-top: 15px; }
-.dir-select { display: flex; align-items: center; flex: 1; min-width: 0; gap: 13px; cursor: pointer; }
+.dir-select { text-align: left; background: transparent; border: 0; padding: 3px; display: flex; align-items: center; flex: 1; min-width: 0; gap: 13px; cursor: pointer; }
 .permission { flex: none; font-size: 13px; gap: 5px; }
-#command-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+#command-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
 .list-switch { display: flex; padding: 3px; gap: 2px; border-radius: 7px; background: #eef1f5; }
 .list-switch button { background: transparent; border: 0; padding: 4px 10px; color: #536574; font-size: 13px; }
 .list-switch button[aria-pressed="true"] { background: white; color: #274968; box-shadow: 0 1px 3px #20385224; }
