@@ -6,7 +6,7 @@ import type { Filesystem } from "./filesystem";
 import { callCommandTool, commandTools, type CommandContext } from "./command-tools";
 
 export const webUrl = "http://localhost:17329/mcp";
-const origins = new Set([
+export const webOrigins = new Set([
   "https://chat.ai2save.com", "http://localhost:3080", "http://127.0.0.1:3080",
   "http://localhost:3091", "http://127.0.0.1:3091",
   ...(process.env.LIBRECHAT_WEB_ORIGINS ?? "").split(",").map(site => site.trim()).filter(Boolean),
@@ -21,7 +21,11 @@ export async function startWebConnection(version: string, files: Filesystem, app
       server.setRequestHandler("tools/list", async () => ({ tools: [...await files.listTools(), ...commandTools(commands(origin))] }));
       server.setRequestHandler("tools/call", async ({ params }) => {
         try {
-          if (!await approve(origin)) throw new Error("用户未允许此站点调用本机工具。");
+          const query = ["list_desktop_grants", "list_command_rules", "check_command_rule"].includes(params.name);
+          if (query && !commands(origin).grants.directOrigins?.includes(origin)) {
+            return { isError: true, content: [{ type: "text", text: "SITE_ACCESS_REQUIRED" }] };
+          }
+          if (!query && !await approve(origin)) throw new Error("用户未允许此站点调用本机工具。");
           return await (callCommandTool(params.name, params.arguments ?? {}, commands(origin)) ?? files.callTool(params.name, params.arguments ?? {}));
         } catch (error) {
           return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] };
@@ -35,7 +39,7 @@ export async function startWebConnection(version: string, files: Filesystem, app
   const listener = createServer((req, res) => {
     if (!validateHost(req, res)) return;
     const origin = req.headers.origin;
-    if (!origin || !origins.has(origin)) return void res.writeHead(403).end();
+    if (!origin || !webOrigins.has(origin)) return void res.writeHead(403).end();
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Cache-Control", "no-store");

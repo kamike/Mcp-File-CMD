@@ -9,8 +9,8 @@ test("LibreChat discovers command policy and can request changes only when enabl
   const origin = "http://localhost:3080";
   const files = { status: { state: "paused" }, listTools: async () => [], callTool: async name => ({ content: [{ type: "text", text: name }] }) };
   const grants = { directories: [], commands: addCommandRule(addCommandRule([], "allow", "git *"), "deny", "git push *"), ruleRequests: false };
-  let allowed = false, confirmed = false, prompts = 0;
-  const connection = await startWebConnection("1", files, async site => allowed && site === origin, () => ({
+  let allowed = false, confirmed = false, prompts = 0, siteChecks = 0;
+  const connection = await startWebConnection("1", files, async site => { siteChecks++; return allowed && site === origin; }, () => ({
     grants, request: async ({ list, pattern }) => {
       prompts++;
       if (!confirmed) return "拒绝";
@@ -27,8 +27,20 @@ test("LibreChat discovers command policy and can request changes only when enabl
   const call = (name, args = {}) => client.callTool({ name, arguments: args });
   const request = (reason, list = "allow") => call("request_command_rule", { list, pattern: "npm install *", reason });
   const policy = async () => JSON.parse((await call("list_command_rules")).content[0].text);
-  assert.deepEqual(await names(), ["list_command_rules", "check_command_rule"]);
+  assert.deepEqual(await names(), ["list_desktop_grants", "list_command_rules", "check_command_rule"]);
+  assert.equal((await call("list_desktop_grants")).content[0].text, "SITE_ACCESS_REQUIRED");
+  grants.directOrigins = ["http://localhost:3091"];
   assert.equal((await call("list_command_rules")).isError, true);
+  assert.equal((await call("list_desktop_grants")).isError, true);
+  grants.directOrigins = [origin];
+  assert.deepEqual((await policy()).allow, ["git *"]);
+  const inspect = async () => JSON.parse((await call("list_desktop_grants")).content[0].text);
+  assert.deepEqual((await inspect()).directories, []);
+  grants.directories = [{ path: "/in", read: true, write: false }, { path: "/out", read: false, write: true }, { path: "/off", read: false, write: false }];
+  assert.deepEqual(await inspect(), { directories: grants.directories.slice(0, 2), allow: ["git *"], deny: ["git push *"], requestsEnabled: false });
+  assert.equal(siteChecks, 0);
+  assert.equal((await call("read_text_file")).isError, true);
+  assert.equal(siteChecks, 1);
   allowed = true;
   assert.deepEqual(await policy(), { allow: ["git *"], deny: ["git push *"], requestsEnabled: false });
   const check = async (...args) => (await call("check_command_rule", { program: "git", args })).content[0].text;

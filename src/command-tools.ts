@@ -11,6 +11,11 @@ export interface CommandContext {
   request?: (request: RuleRequest) => Promise<string>;
 }
 
+const desktopGrants: Tool = {
+  name: "list_desktop_grants",
+  description: "查看桌面端当前已授权的工作目录、各目录的读写权限，以及命令白名单和黑名单。",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+};
 const query: Tool = {
   name: "list_command_rules",
   description: "查看本机当前命令白名单、黑名单及是否接受规则申请。涉及本机命令时先查看规则，黑名单优先。规则只描述权限。",
@@ -33,7 +38,7 @@ const requestTool: Tool = {
 };
 const execute: Tool = {
   name: "run_command",
-  description: "在用户电脑上执行当前任务需要的一条已授权命令。先用 check_command_rule 核对；黑名单优先，缺少白名单时按需申请。需要桌面用户逐次确认。cwd 是已授权读写目录的绝对路径；各参数逐项传入。返回 stdout、stderr 和 exitCode，若返回 running，请用 read_command_result 查询。",
+  description: "在用户电脑上执行当前任务需要的一条已授权命令。先用 check_command_rule 核对；黑名单优先，缺少白名单时按需申请。已设为直接访问的站点可执行已有白名单命令。cwd 是已授权读写目录的绝对路径；各参数逐项传入。返回 stdout、stderr 和 exitCode，若返回 running，请用 read_command_result 查询。",
   inputSchema: { ...check.inputSchema, required: ["program", "args", "cwd"] },
 };
 const output: Tool = {
@@ -42,7 +47,7 @@ const output: Tool = {
   inputSchema: { type: "object", required: ["jobId"], properties: { jobId: { type: "string" } }, additionalProperties: false },
 };
 export function commandTools(context: CommandContext) {
-  const tools = [query, check];
+  const tools = [desktopGrants, query, check];
   if (context.execution) tools.push(execute, output);
   if (context.grants.ruleRequests && context.request) tools.push(requestTool);
   return tools;
@@ -53,10 +58,12 @@ function text(value: string) { return { content: [{ type: "text" as const, text:
 export function callCommandTool(name: string, args: Record<string, unknown>, context: CommandContext) {
   const { commands, ruleRequests } = context.grants;
   switch (name) {
+    case "list_desktop_grants":
     case "list_command_rules": {
       const rules = (list: RuleList) => commands.filter(rule => rule.list === list).map(rule =>
         "pattern" in rule ? rule.pattern : { program: rule.program, args: rule.args, cwd: rule.cwd });
-      return text(JSON.stringify({ allow: rules("allow"), deny: rules("deny"), requestsEnabled: !!(ruleRequests && context.request) }, null, 2));
+      const directories = name === "list_desktop_grants" ? context.grants.directories.filter(dir => dir.read || dir.write) : undefined;
+      return text(JSON.stringify({ directories, allow: rules("allow"), deny: rules("deny"), requestsEnabled: !!(ruleRequests && context.request) }, null, 2));
     }
     case "check_command_rule": {
       const { program, args: argv, cwd = "" } = args;

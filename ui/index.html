@@ -59,6 +59,10 @@
       <option value="other">其他本机 stdio 客户端</option>
     </select>
     <section id="web-guide">
+      <fieldset><legend>允许以下站点直接使用已授权的目录和白名单命令</legend>
+        <p>勾选后，该站点可按当前目录权限读写文件，并以当前系统用户身份执行匹配的命令。新增命令规则仍需确认。</p>
+        <div id="direct-origins"></div>
+      </fieldset>
       <code id="web-url">http://localhost:17329/mcp</code>
       <button id="copy-url">复制链接</button> <span id="url-status" role="status"></span>
     </section>

@@ -4,7 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } from "electron
 import { Filesystem } from "./filesystem";
 import { addCommandRule, readGrants, saveGrants } from "./grants";
 import type { Dashboard, Grants, ModuleName, RuleList } from "./filesystem-status";
-import { startWebConnection } from "./web-connection";
+import { startWebConnection, webOrigins } from "./web-connection";
 
 import { CommandRunner } from "./command-runner";
 import type { RuleRequest } from "./command-tools";
@@ -15,6 +15,7 @@ let webError = "";
 const sitePermissions = new Map<string, Promise<boolean>>();
 function approveSite(origin: string): Promise<boolean> {
   if (quitting) return Promise.resolve(false);
+  if (grants.directOrigins?.includes(origin)) return Promise.resolve(true);
   let decision = sitePermissions.get(origin);
   if (!decision) {
     decision = dialog.showMessageBox(foregroundWindow(), {
@@ -66,6 +67,7 @@ async function requestRule(origin: string, rule: RuleRequest): Promise<string> {
 
 const runner = new CommandRunner(() => grants, async command => {
   if (quitting) return false;
+  if (grants.directOrigins?.includes(command.origin)) return true;
   const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(35_000)]);
   const result = await dialog.showMessageBox(foregroundWindow(), {
     type: "question", title: "本机命令执行", message: "允许本次执行 " + command.program + "？",
@@ -110,7 +112,7 @@ async function startFilesystem(): Promise<void> {
 function snapshot(): Dashboard {
   return {
     ...grants,
-    webError,
+    webError, webOrigins: [...webOrigins],
     filesystem: filesystem.status,
     connection: {
       command: process.execPath,
@@ -122,7 +124,7 @@ function snapshot(): Dashboard {
 
 async function update(next: Grants): Promise<Dashboard> {
   const changedRoots = JSON.stringify(grants.directories) !== JSON.stringify(next.directories);
-  if (!changedRoots && grants.ruleRequests === next.ruleRequests && JSON.stringify(grants.commands) === JSON.stringify(next.commands)) return snapshot();
+  if (!changedRoots && JSON.stringify(grants.directOrigins) === JSON.stringify(next.directOrigins) && grants.ruleRequests === next.ruleRequests && JSON.stringify(grants.commands) === JSON.stringify(next.commands)) return snapshot();
   if (changedRoots) await filesystem.stop();
   try {
     await saveGrants(configFile, next);
@@ -182,6 +184,14 @@ function installHandlers(): void {
     }
     const error = await shell.openPath(path);
     if (error) throw new Error(error);
+  });
+  handle("grants:set-direct-origin", async (origin: string, enabled: boolean) => {
+    if (!webOrigins.has(origin) || typeof enabled !== "boolean") throw new Error("无效的网页来源。");
+    const directOrigins = new Set(grants.directOrigins);
+    if (enabled) directOrigins.add(origin);
+    else directOrigins.delete(origin);
+    sitePermissions.delete(origin);
+    return update({ ...grants, directOrigins: [...directOrigins] });
   });
   handle("grants:set-rule-requests", async (enabled: boolean) => {
     if (typeof enabled !== "boolean") throw new Error("申请设置无效。");

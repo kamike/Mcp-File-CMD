@@ -186,7 +186,25 @@ function renderGuide() {
   const format = clientFormat.value;
   element("#web-guide").hidden = format !== "web";
   element("#stdio-guide").hidden = format === "web";
-  if (format === "web") return;
+  if (format === "web") {
+    element("#direct-origins").replaceChildren(...(data?.webOrigins ?? []).map(origin => {
+      const label = make("label", "");
+      const check = make("input", "");
+      check.type = "checkbox";
+      check.checked = data?.directOrigins?.includes(origin) ?? false;
+      check.disabled = busy;
+      check.onchange = async () => {
+        const enabled = check.checked;
+        await perform(async () => { data = await window.desktop.setDirectOrigin(origin, enabled); });
+        renderGuide();
+      };
+      label.append(check, document.createTextNode(origin));
+      const row = make("div", "");
+      row.append(label);
+      return row;
+    }));
+    return;
+  }
   element("#config-location").textContent = locations[format];
   const config = data?.connection;
   const server = format === "vscode" ? { type: "stdio", ...config } : config;

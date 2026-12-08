@@ -16,12 +16,14 @@ export type CommandRule =
   | { id: string; list: "allow"; program: string; args: string[]; cwd: string };
 
 export interface Grants {
+  directOrigins?: string[];
   ruleRequests: boolean;
   directories: DirectoryGrant[];
   commands: CommandRule[];
 }
 
 export interface Dashboard extends Grants {
+  webOrigins: string[];
   webError?: string;
   filesystem: FilesystemStatus;
   connection: { command: string; args: string[]; env: { ELECTRON_RUN_AS_NODE: string } };
@@ -33,6 +35,7 @@ export interface DesktopAPI {
   addDirectories(): Promise<Dashboard>;
   setPermission(path: string, permission: "read" | "write", enabled: boolean): Promise<Dashboard>;
   openDirectory(path: string): Promise<void>;
+  setDirectOrigin(origin: string, enabled: boolean): Promise<Dashboard>;
   setRuleRequests(enabled: boolean): Promise<Dashboard>;
   onRulesChanged(callback: () => void): void;
   addRule(list: RuleList, pattern: string): Promise<Dashboard>;

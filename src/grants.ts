@@ -49,7 +49,8 @@ export async function readGrants(file: string): Promise<Grants> {
   }
   const value = JSON.parse(data);
   if (!value || !Array.isArray(value.directories) || !Array.isArray(value.commands)) return invalid();
-  return { directories: value.directories.map(directory), commands: value.commands.map(command), ruleRequests: value.ruleRequests === true };
+  const directOrigins = Array.isArray(value.directOrigins) ? value.directOrigins.filter((site: unknown) => typeof site === "string") : [];
+  return { ...(directOrigins.length ? { directOrigins } : {}), directories: value.directories.map(directory), commands: value.commands.map(command), ruleRequests: value.ruleRequests === true };
 }
 
 export async function saveGrants(file: string, grants: Grants): Promise<void> {
