@@ -4,7 +4,7 @@
 
 **让浏览器中的聊天应用，安全访问你授权的本机目录与命令**
 
-[![version](https://img.shields.io/badge/version-0.4.0-blue?style=flat-square)](https://github.com/kamike/Mcp-File-CMD/releases/latest)
+[![version](https://img.shields.io/badge/version-0.5.0-blue?style=flat-square)](https://github.com/kamike/Mcp-File-CMD/releases/latest)
 [![node](https://img.shields.io/badge/Node.js-%E2%89%A524-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](.nvmrc)
 [![electron](https://img.shields.io/badge/Electron-42-47848F?style=flat-square&logo=electron&logoColor=white)](package.json)
 [![typescript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](tsconfig.json)
@@ -16,7 +16,7 @@
 
 ---
 
-Mcp-File-CMD 是一个基于 **Electron** 和 **TypeScript** 的本地桌面助手原型，目标是让浏览器中的聊天应用访问用户授权的本机目录。桌面首页可管理**文件目录**和 **CMD 命令规则**的本机授权。
+Mcp-File-CMD 是一个基于 **Electron** 和 **TypeScript** 的本地桌面助手原型，目标是让浏览器中的聊天应用访问用户授权的本机目录。桌面首页可管理**文件目录**和**命令规则**的本机授权。
 
 > [!NOTE]
 > 设计思路与演进路线见 [项目规划](a-doc/01-local-desktop-mcp.md)。
@@ -58,13 +58,17 @@ npm start
 <td>点击「<b>授权目录</b>」，在系统选择框中选择一个或多个目录。新增目录默认勾选<b>读</b>、<b>写</b>，可在每行右侧分别调整。</td>
 </tr>
 <tr>
-<td><b>⌨️ CMD 命令 MCP</b></td>
+<td><b>⌨️ 命令MCP</b></td>
 <td>点击「<b>添加规则</b>」，输入命令模式并选择<b>白名单</b>或<b>黑名单</b>。</td>
 </tr>
 </table>
 
 > [!TIP]
 > 两份列表均可**滚动**、**全选**和**批量移除**，重启后恢复授权。
+
+### 检查更新
+
+窗口底部显示当前安装的版本，如 `v0.5.0`。**点击版本号**会向 GitHub 请求一次最新发布：有新版本时弹框展示**更新日志**，点击「**更新**」在浏览器打开对应版本的下载页面；已是最新版本或连接失败时，只在底部提示一行。应用**不会自动检查或自动下载**。
 
 ### 常用命令
 
@@ -245,11 +249,11 @@ Electron 主进程通过 stdio 启动官方 **Filesystem MCP 2.4.2**。每次调
 | :-- | :-- |
 | `list_command_rules` | 读取白名单与黑名单两份名单 |
 | `check_command_rule` | 检查程序、参数和工作目录 |
-| `request_command_rule` | 申请新规则，**网页默认关闭** |
+| `request_command_rule` | 申请新规则，**默认开启**，逐条确认 |
 | `run_command` | 在已授权读写目录运行白名单命令 |
 | `read_command_result` | 查询长命令的执行结果 |
 
-在「CMD 命令 MCP」开启申请后，桌面会显示**来源**、**命令模式**、**名单**和**原因**，只有确认后才保存。
+「命令MCP」的**允许 AI 客户端申请命令规则或目录权限**默认**已勾选**，可随时取消。开启时桌面会显示**来源**、**命令模式**、**名单**和**原因**，只有确认后才保存。
 
 使用 `run_command` 时，每次在前台核对来源、程序和参数。短命令直接返回退出码和输出，长命令用 `read_command_result` 查询。
 

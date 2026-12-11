@@ -1,15 +1,24 @@
+import { randomBytes } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
-import { join } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } from "electron";
+import { dirname, join } from "node:path";
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell, Tray } from "electron";
 import { Filesystem } from "./filesystem";
-import { addCommandRule, readGrants, saveGrants } from "./grants";
-import type { Dashboard, Grants, ModuleName, RuleList } from "./filesystem-status";
+import { addCommandRule, dropTemporary, readGrants, saveGrants } from "./grants";
+import type { AccessRequest, Dashboard, Grants, ModuleName, RequestOutcome, RuleList } from "./filesystem-status";
 import { startWebConnection, webOrigins } from "./web-connection";
 
+import { AccessReview, describe, summary, temporaryGrant } from "./access-review";
+import { approvalRoute, publishEndpoint, retractEndpoint } from "./approval";
 import { CommandRunner } from "./command-runner";
-import type { RuleRequest } from "./command-tools";
+import { fetchLatestRelease, releasesPage } from "./update-check";
 
-let pendingRule: AbortController | undefined;
+let pendingRequest: AbortController | undefined;
+// The token only ever travels through a 0600 file next to the grants, on this machine.
+const approvalToken = randomBytes(32).toString("hex");
+// Granting a directory grants everything below it, so the app's own files stay off limits.
+const review = new AccessReview(() => [app.getPath("userData"), app.getPath("appData"),
+  app.getAppPath(), dirname(process.execPath)]);
+const temporaryHours = Math.round(temporaryGrant / 3_600_000);
 let activeWeb: Awaited<ReturnType<typeof startWebConnection>> | undefined;
 let webError = "";
 const sitePermissions = new Map<string, Promise<boolean>>();
@@ -40,28 +49,52 @@ function foregroundWindow(): BrowserWindow {
   return parent;
 }
 
-async function requestRule(origin: string, rule: RuleRequest): Promise<string> {
-  if (!grants.ruleRequests || quitting) throw new Error("请在桌面手动添加规则。");
-  if (pendingRule) throw new Error("另一条规则申请正在等待确认。");
+async function chooseDirectory(defaultPath: string): Promise<string | undefined> {
+  const result = await dialog.showOpenDialog(foregroundWindow(), {
+    title: "选择要授权的目录", buttonLabel: "授权所选目录", defaultPath,
+    properties: ["openDirectory"],
+  });
+  return result.canceled ? undefined : result.filePaths[0];
+}
+
+// One permission request from one AI client: shown here, decided by the user, never by the model.
+async function requestAccess(client: string, request: AccessRequest): Promise<RequestOutcome> {
+  if (!grants.ruleRequests || quitting) throw new Error("桌面端未开启权限申请，请由用户在桌面手动授权。");
+  if (pendingRequest) throw new Error("另一条权限申请正在等待确认，请稍后重试。");
+  const verdict = await review.prepare(client, request, grants);
+  if (verdict.kind === "settled") return verdict.outcome;
+  let target = verdict.request;
+  const prompt = describe(client, target);
   const pending = new AbortController();
-  pendingRule = pending;
-  const signal = AbortSignal.any([pending.signal, AbortSignal.timeout(40_000)]);
+  pendingRequest = pending;
   try {
-    const list = rule.list === "allow" ? "白名单" : "黑名单";
+    const signal = AbortSignal.any([pending.signal, shutdown.signal, AbortSignal.timeout(40_000)]);
     const result = await dialog.showMessageBox(foregroundWindow(), {
-      type: "question", title: "命令规则申请", message: "是否将以下规则加入" + list + "？",
-      detail: ["申请来源：" + origin, "命令模式：" + rule.pattern, "申请原因：" + rule.reason].join("\n\n"),
-      buttons: ["拒绝", "添加到" + list], defaultId: 0, cancelId: 0, signal,
+      type: "question", title: prompt.title, message: prompt.message,
+      detail: [...prompt.detail, "默认只授权 " + temporaryHours + " 小时，退出桌面应用后失效。"].join("\n\n"),
+      buttons: prompt.chooseDirectory ? ["拒绝", "改选目录…", "允许"] : ["拒绝", "允许"],
+      defaultId: 0, cancelId: 0, signal,
+      checkboxLabel: "始终保留此授权", checkboxChecked: false,
     });
-    if (result.response !== 1 || signal.aborted) return "申请已拒绝或超时。";
+    const refusal = { status: "denied" as const, message: "用户已拒绝此申请，请改由用户在桌面手动授权。" };
+    if (signal.aborted) return { status: "denied", message: "申请已超时，请让用户在桌面处理后重试。" };
+    if (result.response === 0) return review.record(client, refusal, request, target);
+    if (prompt.chooseDirectory && result.response === 1) {
+      if (target.kind !== "directory") throw new Error("申请已失效。");
+      const chosen = await chooseDirectory(target.path);
+      if (!chosen) return review.record(client, refusal, request, target);
+      target = { ...target, path: await review.vetDirectory(chosen) };
+    }
+    const permanent = result.checkboxChecked;
     return await serialize(async () => {
-      if (quitting || signal.aborted || !grants.ruleRequests) throw new Error("申请已失效。");
-      await update({ ...grants, commands: addCommandRule(grants.commands, rule.list, rule.pattern) });
+      if (quitting || signal.aborted || !grants.ruleRequests) throw new Error("申请已失效，请让用户在桌面重新处理。");
+      await update(review.apply(grants, target, permanent));
       window?.webContents.send("grants:rules-changed");
-      return "已批准并保存规则。";
+      const scope = permanent ? "已永久保存" : "已临时授权 " + temporaryHours + " 小时";
+      return review.record(client, { status: "approved", message: scope + "：" + summary(target) }, request, target);
     });
   } finally {
-    pendingRule = undefined;
+    pendingRequest = undefined;
   }
 }
 
@@ -82,10 +115,15 @@ async function listen(): Promise<void> {
   if (quitting) return;
   try {
     activeWeb = await startWebConnection(app.getVersion(), filesystem, approveSite, origin => ({
-      grants, execution: { runner, origin }, request: rule => requestRule(origin, rule),
-    }));
+      grants, execution: { runner, origin }, request: request => requestAccess(origin, request),
+    }), 17329, approvalRoute(approvalToken, ({ client, request }) => requestAccess(client, request)));
+    // A stdio server started by another client finds the route through this file.
+    await publishEndpoint(configFile, activeWeb.port, approvalToken);
     webError = "";
   } catch (error) {
+    await retractEndpoint(configFile).catch(() => {});
+    await activeWeb?.stop().catch(() => {});
+    activeWeb = undefined;
     webError = "无法开启本机 HTTP 服务：" + (error instanceof Error ? error.message : String(error));
     setTimeout(() => { if (!quitting) void serialize(listen); }, 3000).unref();
   }
@@ -93,6 +131,8 @@ async function listen(): Promise<void> {
 const filesystem = new Filesystem();
 let grants: Grants;
 let configFile: string;
+// Only a page the update check itself returned is ever opened in the browser.
+let releaseUrl = releasesPage;
 let queue: Promise<void> = Promise.resolve();
 let quitting = false;
 const shutdown = new AbortController();
@@ -113,6 +153,7 @@ function snapshot(): Dashboard {
   return {
     ...grants,
     webError, webOrigins: [...webOrigins],
+    appVersion: app.getVersion(),
     filesystem: filesystem.status,
     connection: {
       command: process.execPath,
@@ -150,6 +191,22 @@ function installHandlers(): void {
   ipcMain.on("app:quit", event => {
     if (window && event.senderFrame === window.webContents.mainFrame) app.quit();
   });
+  // Requests that touch neither the grants file nor the file service need no queue.
+  const direct = (channel: string, action: (...args: any[]) => Promise<unknown>) => {
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!window || event.senderFrame !== window.webContents.mainFrame || quitting) {
+        throw new Error("设置窗口已关闭。");
+      }
+      return action(...args);
+    });
+  };
+  // The renderer never names a URL: it asks for the release the last check found.
+  direct("app:check-update", async () => {
+    const result = await fetchLatestRelease(app.getVersion(), (url, init) => net.fetch(url, init));
+    releaseUrl = result.url;
+    return result;
+  });
+  direct("app:open-release", async () => { await shell.openExternal(releaseUrl); });
   // Serialize configuration writes and service restarts, including the initial load.
   const handle = (channel: string, action: (...args: any[]) => Promise<unknown>) => {
     ipcMain.handle(channel, (event, ...args) => {
@@ -195,7 +252,7 @@ function installHandlers(): void {
   });
   handle("grants:set-rule-requests", async (enabled: boolean) => {
     if (typeof enabled !== "boolean") throw new Error("申请设置无效。");
-    if (!enabled) pendingRule?.abort();
+    if (!enabled) pendingRequest?.abort();
     return update({ ...grants, ruleRequests: enabled });
   });
   handle("grants:add-rule", async (list: RuleList, pattern: string) =>
@@ -253,6 +310,12 @@ if (!app.requestSingleInstanceLock()) {
     configFile = join(app.getPath("userData"), "local-grants.json");
     void serialize(async () => {
       grants = await readGrants(configFile);
+      // Temporary approvals from an earlier session must not survive a restart.
+      const permanent = dropTemporary(grants);
+      if (JSON.stringify(permanent) !== JSON.stringify(grants)) {
+        await saveGrants(configFile, permanent);
+        grants = permanent;
+      }
       await startFilesystem();
     }).catch(error => console.error("加载文件授权失败", error));
     void serialize(listen);
@@ -277,12 +340,13 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true;
     shutdown.abort();
     runner.stop();
-    pendingRule?.abort();
+    pendingRequest?.abort();
     tray?.destroy();
     window?.destroy();
     // A stalled service must not leave an invisible process locking the installation.
     const deadline = setTimeout(() => app.exit(1), 10_000);
-    void queue.then(() => Promise.allSettled([activeWeb?.stop(), filesystem.stop()])).then(results => {
+    void queue.then(() => Promise.allSettled([activeWeb?.stop(), filesystem.stop(),
+      configFile ? retractEndpoint(configFile) : undefined])).then(results => {
       const failed = results.some(result => result.status === "rejected");
       clearTimeout(deadline);
       app.exit(failed ? 1 : 0);

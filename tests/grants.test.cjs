@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { mkdtemp, mkdir, rm, writeFile, readFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { basename, join, resolve } = require("node:path");
-const { addCommandRule, commandAllowed, readGrants, saveGrants } = require("../dist/grants");
+const { addCommandRule, addDirectoryGrant, commandAllowed, dropTemporary, live, readGrants, saveGrants } = require("../dist/grants");
 const { Filesystem } = require("../dist/filesystem");
 
 test("command lists match complete tokens and give deny rules precedence over new and legacy grants", () => {
@@ -33,10 +33,15 @@ test("saved configuration migrates without broadening legacy grants", async t =>
   const grants = await readGrants(file);
   assert.deepEqual(grants.directories, [{ path: dir, read: true, write: false }]);
   assert.equal(grants.commands[0].cwd, dir);
-  assert.equal(grants.ruleRequests, false);
+  // Requests default to on; only a saved false keeps them off, and each one is still
+  // confirmed on the desktop.
+  assert.equal(grants.ruleRequests, true);
+  assert.equal((await readGrants(join(dir, "missing.json"))).ruleRequests, true);
   grants.commands = addCommandRule(grants.commands, "deny", "git push *");
   await saveGrants(file, grants);
   assert.deepEqual(await readGrants(file), grants);
+  await saveGrants(file, { ...grants, ruleRequests: false });
+  assert.equal((await readGrants(file)).ruleRequests, false);
 });
 
 test("filesystem MCP enforces read-only, write-only, combined, and disabled grants", async t => {
@@ -68,4 +73,51 @@ test("filesystem MCP enforces read-only, write-only, combined, and disabled gran
   await service.stop();
   await service.start(grants.map(g => ({ ...g, read: false, write: false })), "1.0.0");
   assert.equal(service.status.state, "paused");
+});
+
+test("temporary approvals expire on their own and never shorten a permanent grant", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "grant-expiry-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, "config.json");
+  const soon = Date.now() + 60_000;
+  const past = Date.now() - 1;
+  assert.equal(live({}), true);
+  assert.equal(live({ expiresAt: soon }), true);
+  assert.equal(live({ expiresAt: past }), false);
+  await writeFile(file, JSON.stringify({
+    ruleRequests: true,
+    directories: [
+      { path: dir, read: true, write: true, expiresAt: soon },
+      { path: join(dir, "expired"), read: true, write: true, expiresAt: past },
+    ],
+    commands: [
+      { id: "1", list: "allow", pattern: "git *", expiresAt: soon },
+      { id: "2", list: "allow", pattern: "npm *", expiresAt: past },
+    ],
+  }));
+  const grants = await readGrants(file);
+  assert.deepEqual(grants.directories, [{ path: dir, read: true, write: true, expiresAt: soon }]);
+  assert.deepEqual(grants.commands.map(rule => rule.pattern), ["git *"]);
+  // Quitting the desktop app must not leave temporary approvals behind for the next session.
+  assert.deepEqual(dropTemporary(grants), { ...grants, directories: [], commands: [] });
+  await writeFile(file, JSON.stringify({ directories: [{ path: dir, read: true, write: true, expiresAt: "soon" }], commands: [] }));
+  await assert.rejects(readGrants(file), /格式无效/);
+  const temporary = addCommandRule([], "allow", "npm install *", soon);
+  assert.equal(temporary[0].expiresAt, soon);
+  assert.equal(addCommandRule(temporary, "allow", "npm install *", soon - 1)[0].expiresAt, soon);
+  assert.equal(addCommandRule(temporary, "allow", "npm install *", soon + 1)[0].expiresAt, soon + 1);
+  assert.equal(addCommandRule(temporary, "deny", "npm install *", soon).length, 2);
+  const permanent = addCommandRule(temporary, "allow", "npm install *");
+  assert.equal(permanent.length, 1);
+  assert.equal(permanent[0].expiresAt, undefined);
+  assert.equal(addCommandRule(permanent, "allow", "npm install *", soon)[0].expiresAt, undefined);
+  const granted = addDirectoryGrant([], { path: dir, read: true, write: false, expiresAt: soon });
+  assert.deepEqual(granted, [{ path: dir, read: true, write: false, expiresAt: soon }]);
+  assert.deepEqual(addDirectoryGrant(granted, { path: dir, read: false, write: true, expiresAt: soon + 1 }),
+    [{ path: dir, read: true, write: true, expiresAt: soon + 1 }]);
+  assert.deepEqual(addDirectoryGrant(granted, { path: dir, read: false, write: true }),
+    [{ path: dir, read: true, write: true }]);
+  assert.equal(addDirectoryGrant(granted, { path: join(dir, "sub"), read: true, write: true }).length, 2);
+  await saveGrants(file, grants);
+  assert.deepEqual(await readGrants(file), grants);
 });

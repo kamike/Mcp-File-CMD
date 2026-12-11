@@ -10,12 +10,18 @@ test("LibreChat discovers command policy and can request changes only when enabl
   const files = { status: { state: "paused" }, listTools: async () => [], callTool: async name => ({ content: [{ type: "text", text: name }] }) };
   const grants = { directories: [], commands: addCommandRule(addCommandRule([], "allow", "git *"), "deny", "git push *"), ruleRequests: false };
   let allowed = false, confirmed = false, prompts = 0, siteChecks = 0;
+  const asked = [];
   const connection = await startWebConnection("1", files, async site => { siteChecks++; return allowed && site === origin; }, () => ({
-    grants, request: async ({ list, pattern }) => {
+    grants, request: async request => {
       prompts++;
-      if (!confirmed) return "拒绝";
-      grants.commands = addCommandRule(grants.commands, list, pattern);
-      return "已批准";
+      asked.push(request);
+      if (!confirmed) return { status: "denied", message: "用户已拒绝此申请。" };
+      if (request.kind === "directory") {
+        grants.directories = [...grants.directories, { path: request.path, read: request.read, write: request.write }];
+      } else {
+        grants.commands = addCommandRule(grants.commands, request.list, request.pattern);
+      }
+      return { status: "approved", message: "已批准：" + (request.kind === "directory" ? request.path : request.pattern) };
     },
   }), 0);
   t.after(() => connection.stop());
@@ -48,8 +54,11 @@ test("LibreChat discovers command policy and can request changes only when enabl
   assert.equal(await check("push", "origin"), "deny");
   assert.equal((await request("安装本项目清单中声明的依赖")).isError, true);
   grants.ruleRequests = true;
-  assert.ok((await names()).includes("request_command_rule"));
+  const offered = await names();
+  assert.ok(offered.includes("request_command_rule"));
+  assert.ok(offered.includes("request_directory_access"));
   assert.equal((await request("  ")).isError, true);
+  assert.equal((await call("request_command_rule", { list: "allow", pattern: "*", reason: "运行本任务需要的任意命令。" })).isError, true);
   assert.equal(prompts, 0);
   const reason = "安装项目清单中声明的依赖，以便运行其测试。";
   assert.match((await request(reason)).content[0].text, /拒绝/);
@@ -59,15 +68,31 @@ test("LibreChat discovers command policy and can request changes only when enabl
     assert.match((await request(reason, list)).content[0].text, /已批准/);
     assert.ok((await policy())[list].includes("npm install *"));
   }
-  await request(reason);
+  assert.match((await request(reason)).content[0].text, /权限已存在/);
   assert.equal(prompts, 3);
+  // Directory requests reach the desktop through the same channel and the same validator.
+  const dirReason = "需要读取项目目录中的配置文件以完成本次排查。";
+  const directory = args => call("request_directory_access", { reason: dirReason, ...args });
+  assert.equal((await directory({ path: "relative/dir", read: true, write: false })).isError, true);
+  assert.equal((await directory({ path: "/in", read: true, write: false, reason: "太短" })).isError, true);
+  assert.equal((await directory({ path: "/in", read: false, write: false })).isError, true);
+  assert.match((await directory({ path: "/in/sub", read: true, write: false })).content[0].text, /权限已存在/);
+  assert.equal(prompts, 3);
+  assert.match((await directory({ path: "/out", read: true, write: true })).content[0].text, /已批准/);
+  assert.equal(prompts, 4);
+  assert.deepEqual(asked.at(-1), { kind: "directory", path: "/out", read: true, write: true, reason: dirReason });
+  assert.ok((await inspect()).directories.some(dir => dir.path === "/out" && dir.read && dir.write));
   grants.ruleRequests = false;
   assert.equal((await request(reason)).isError, true);
+  assert.equal((await directory({ path: "/in", read: true, write: true })).isError, true);
+  assert.ok(!(await names()).includes("request_directory_access"));
   const preflight = await fetch(endpoint, { method: "OPTIONS", headers: { origin } });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
   assert.equal((await fetch(endpoint, { headers: { origin: "http://localhost:3081" } })).status, 403);
   assert.equal((await fetch(endpoint + "/wrong", { headers: { origin } })).status, 404);
+  // Without an approval route this connection must not expose the approval path at all.
+  assert.equal((await fetch(new URL("/approval", endpoint), { method: "POST" })).status, 404);
   await assert.rejects(startWebConnection("1", files, async () => false, () => ({ grants }), connection.port), /EADDRINUSE/);
   files.status = { state: "error", message: "test error" };
   assert.ok((await names()).includes("list_command_rules"));

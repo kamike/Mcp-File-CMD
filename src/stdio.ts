@@ -2,6 +2,8 @@ import { isAbsolute } from "node:path";
 import { Server } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { Filesystem } from "./filesystem";
+import { label } from "./access-review";
+import { approvalClient } from "./approval";
 import { callCommandTool, commandTools, type CommandContext } from "./command-tools";
 import { readGrants } from "./grants";
 
@@ -15,6 +17,13 @@ serveStdio(() => {
   let previous: string | undefined;
   let queue = Promise.resolve();
 
+  // This process was forked by an AI client and cannot show a dialog itself, so permission
+  // requests travel to the desktop app's loopback approval route, which asks the user.
+  const request = approvalClient(configFile, () => {
+    const client = server.getClientVersion();
+    return label(client ? [client.name, client.version].filter(Boolean).join(" ") : "") + "（stdio）";
+  });
+
   // Re-read grants before each request, including requests queued during a permission change.
   function withGrants<T>(action: (context: CommandContext) => Promise<T>) {
     const result = queue.then(async () => {
@@ -26,7 +35,7 @@ serveStdio(() => {
         await filesystem.start(directories, version);
         previous = current;
       }
-      return action({ grants });
+      return action({ grants, request });
     });
     queue = result.then(() => {}, () => {});
     return result;

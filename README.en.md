@@ -13,7 +13,7 @@ npm ci --registry=https://registry.npmjs.org
 npm start
 ```
 
-In the File MCP panel, choose one or more folders in the system picker. New directories start with read and write access. Each row has separate permission checkboxes. In the CMD panel, add a command pattern to the allow or deny list. Both lists support scrolling, bulk removal, and restoring saved grants on restart.
+In the File MCP panel, choose one or more folders in the system picker. New directories start with read and write access. Each row has separate permission checkboxes. In the Command MCP panel, add a command pattern to the allow or deny list. Both lists support scrolling, bulk removal, and restoring saved grants on restart. The window footer shows the installed version; click it to ask GitHub once for the latest release. When a newer one exists, a dialog shows its release notes and the update button opens that release's download page. Nothing is checked or downloaded automatically.
 
 | Command | Purpose |
 | --- | --- |
@@ -68,7 +68,7 @@ Desktop web origins: `https://chat.ai2save.com`, `http://localhost:3080`, `http:
 
 The main process routes file operations to Filesystem MCP 2.4.2 stdio sessions confined to the roots with the required read, write, or combined permissions. Grants apply to descendants and overlap additively. Changes restart the service. It pauses when all permissions are off.
 
-Electron stores grants in `local-grants.json` in its user data directory. Existing directory grants retain read-only access. Legacy command grants retain their original program, arguments, and working directory. New command patterns use space-separated tokens with an optional final `*` matching zero or more arguments. Deny rules take precedence and unmatched commands default to denied. Clients can read both lists with `list_command_rules` and check an invocation with `check_command_rule`. The desktop CMD panel can enable `request_command_rule` for web clients. This setting defaults to off. Each request displays its origin, list, pattern and reason for desktop approval. Web clients can use `run_command` in a granted read/write directory after reviewing the program and arguments on the desktop. Longer commands return a job ID for `read_command_result`. Commands run with the current OS user’s permissions. Click a granted folder’s icon, name or path to open it in the system file manager.
+Electron stores grants in `local-grants.json` in its user data directory. Existing directory grants retain read-only access. Legacy command grants retain their original program, arguments, and working directory. New command patterns use space-separated tokens with an optional final `*` matching zero or more arguments. Deny rules take precedence and unmatched commands default to denied. Clients can read both lists with `list_command_rules` and check an invocation with `check_command_rule`. The desktop Command MCP panel controls `request_command_rule` and `request_directory_access`. This setting defaults to on and can be turned off at any time; every request is still confirmed on the desktop. Each request displays its origin, list, pattern and reason for desktop approval. Web clients can use `run_command` in a granted read/write directory after reviewing the program and arguments on the desktop. Longer commands return a job ID for `read_command_result`. Commands run with the current OS user’s permissions. Click a granted folder’s icon, name or path to open it in the system file manager.
 
 ## Official Filesystem MCP source
 

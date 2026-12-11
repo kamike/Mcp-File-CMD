@@ -13,7 +13,7 @@
     <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span><strong>本机工具台</strong></div>
     <nav aria-label="MCP 模块">
       <button data-module="files" aria-current="page"><i class="icon folder"></i><span>文件 MCP</span></button>
-      <button data-module="commands"><i class="icon terminal"></i><span>CMD 命令 MCP</span></button>
+      <button data-module="commands"><i class="icon terminal"></i><span>命令MCP</span></button>
     </nav>
     <button id="open-guide" aria-haspopup="dialog" aria-controls="guide">连接指南</button>
     <button id="quit-app">退出软件</button>
@@ -24,9 +24,16 @@
     <header>
       <div class="hero-art" aria-hidden="true"><i class="icon folder"></i></div>
       <h1 id="title">文件 MCP</h1>
-      <p id="description">新目录默认可读写。权限覆盖子目录，重叠目录的授权合并生效。</p>
+      <p id="description">添加本地目录授予读写权限后，AI 可以通过 MCP 操作授权的目录。标为「临时」的授权到期或退出软件后失效。</p>
       <button id="add" class="primary" disabled><span aria-hidden="true">＋</span> <span id="add-label">授权目录</span></button>
     </header>
+    <section id="command-intro" aria-labelledby="command-intro-title" hidden>
+      <h2 id="command-intro-title">命令MCP</h2>
+      <p>添加白名单命令后，AI 才可以通过 MCP 调用你授权的命令。</p>
+      <p>如果禁止某一类命令，就添加黑名单。</p>
+      <p>添加命令中的 <code>*</code> 表示匹配任意字符。</p>
+      <p><strong>黑名单优先匹配。</strong></p>
+    </section>
     <div id="feedback" role="alert" hidden><span></span><button id="retry" hidden>重试</button></div>
     <section class="panel" aria-label="授权列表">
       <div id="command-bar" hidden>
@@ -34,7 +41,7 @@
           <button data-list="allow" aria-pressed="true">白名单 <span></span></button>
           <button data-list="deny" aria-pressed="false">黑名单 <span></span></button>
         </div>
-        <label><input type="checkbox" id="rule-requests" disabled> 允许网页申请添加命令规则</label>
+        <label><input type="checkbox" id="rule-requests" disabled> 允许 AI 客户端申请命令规则或目录权限</label>
         <button id="new-rule" class="primary">＋ 添加规则</button>
       </div>
       <div class="panel-heading"><h2 id="list-title">已授权目录</h2><span id="count">0</span></div>
@@ -46,7 +53,11 @@
       <div id="entries" aria-label="授权项目" tabindex="0"></div>
       <div id="empty" hidden><div class="empty-glyph"><i class="icon folder"></i></div><strong></strong><p></p></div>
     </section>
-    <div id="status" role="status"></div>
+    <div class="app-status">
+      <button id="version" type="button" title="点击检查更新" disabled>版本读取中</button>
+      <span id="update-note" role="status"></span>
+      <span id="status" role="status"></span>
+    </div>
   </main>
   <dialog id="guide" aria-labelledby="guide-title">
     <div class="guide-heading"><h2 id="guide-title">连接指南</h2><button id="close-guide" autofocus>关闭</button></div>
@@ -81,7 +92,7 @@
       <p>启动失败时，核对 command、args 和 env 是否完整，并确认客户端与工具台在同一台电脑上运行。LibreChat 网页请选择上方的「LibreChat 网页（本机 HTTP）」。</p>
       <p>列表为空或操作被拒绝时，检查对应目录的读写权限。权限修改会在下一次调用时读取，客户端若缓存了工具列表，请重新连接。</p>
     </details>
-    <p class="cmd-note"><strong>CMD 命令 MCP</strong> 可查询当前名单和检查命令是否匹配。在网页连接中开启规则申请后，用户可在桌面逐条审批。</p>
+    <p class="cmd-note"><strong>命令MCP</strong> 可查询当前名单和检查命令是否匹配。在「命令MCP」开启申请后，网页和 stdio 客户端都可申请命令规则或目录权限，由用户在桌面逐条审批；stdio 客户端申请时需保持桌面应用运行。</p>
     </section>
   </dialog>
   <dialog id="picker" aria-labelledby="picker-title">
@@ -97,6 +108,14 @@
       <p id="rule-error" role="alert" hidden></p>
       <footer><button type="button" id="cancel">取消</button><button class="primary" id="confirm" disabled>添加规则</button></footer>
     </form>
+  </dialog>
+  <dialog id="update" aria-labelledby="update-title">
+    <div class="guide-heading"><h2 id="update-title">发现新版本</h2><button id="close-update" autofocus>关闭</button></div>
+    <p id="update-summary"></p>
+    <h3>更新日志</h3>
+    <div id="update-notes"></div>
+    <p class="update-hint">点击「更新」会在浏览器打开 GitHub 下载页面，请选择对应系统的安装包。</p>
+    <footer><button type="button" id="update-later">稍后再说</button><button type="button" class="primary" id="update-now">更新</button></footer>
   </dialog>
 </body>
 </html>

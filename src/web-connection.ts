@@ -1,9 +1,13 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { localhostHostValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, Server } from "@modelcontextprotocol/server";
 import type { Filesystem } from "./filesystem";
 
+import { approvalPath } from "./approval";
 import { callCommandTool, commandTools, type CommandContext } from "./command-tools";
+
+/** The loopback route the stdio MCP server posts permission requests to. */
+export type ApprovalRoute = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
 export const webUrl = "http://localhost:17329/mcp";
 export const webOrigins = new Set([
@@ -13,7 +17,7 @@ export const webOrigins = new Set([
 ]);
 
 export async function startWebConnection(version: string, files: Filesystem, approve: (origin: string) => Promise<boolean>,
-  commands: (origin: string) => CommandContext, port = 17329) {
+  commands: (origin: string) => CommandContext, port = 17329, approval?: ApprovalRoute) {
   const validateHost = localhostHostValidation();
   function handler(origin: string) {
     const mcp = createMcpHandler(() => {
@@ -38,6 +42,15 @@ export async function startWebConnection(version: string, files: Filesystem, app
   const handlers = new Map<string, ReturnType<typeof handler>>();
   const listener = createServer((req, res) => {
     if (!validateHost(req, res)) return;
+    // The approval route serves only local processes holding the token: it refuses anything
+    // carrying an Origin header and never answers with CORS headers, so no page can read it.
+    if (req.url === approvalPath) {
+      if (!approval) return void res.writeHead(404).end();
+      return void approval(req, res).catch(() => {
+        if (!res.headersSent) res.writeHead(500);
+        res.end();
+      });
+    }
     const origin = req.headers.origin;
     if (!origin || !webOrigins.has(origin)) return void res.writeHead(403).end();
     res.setHeader("Access-Control-Allow-Origin", origin);

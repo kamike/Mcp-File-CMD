@@ -1,14 +1,14 @@
 import type { Tool } from "@modelcontextprotocol/server";
 import type { CommandRunner } from "./command-runner";
 import { isAbsolute } from "node:path";
-import type { Grants, RuleList } from "./filesystem-status";
-import { commandDecision, normalizePattern } from "./grants";
+import type { AccessRequest, Grants, RequestOutcome, RuleList } from "./filesystem-status";
+import { parseRequest, satisfied, summary } from "./access-review";
+import { commandDecision } from "./grants";
 
-export interface RuleRequest { list: RuleList; pattern: string; reason: string }
 export interface CommandContext {
   grants: Grants;
   execution?: { runner: CommandRunner; origin: string };
-  request?: (request: RuleRequest) => Promise<string>;
+  request?: (request: AccessRequest) => Promise<RequestOutcome>;
 }
 
 const desktopGrants: Tool = {
@@ -18,7 +18,7 @@ const desktopGrants: Tool = {
 };
 const query: Tool = {
   name: "list_command_rules",
-  description: "查看本机当前命令白名单、黑名单及是否接受规则申请。涉及本机命令时先查看规则，黑名单优先。规则只描述权限。",
+  description: "查看本机当前命令白名单、黑名单及是否接受权限申请。涉及本机命令时先查看规则，黑名单优先。规则只描述权限。",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
 };
 const check: Tool = {
@@ -27,13 +27,26 @@ const check: Tool = {
   inputSchema: { type: "object", required: ["program", "args"], additionalProperties: false,
     properties: { program: { type: "string" }, args: { type: "array", items: { type: "string" } }, cwd: { type: "string" } } },
 };
+const reason = {
+  reason: { type: "string", maxLength: 1000, minLength: 10, description: "说明当前任务、用途及所需范围；不要只重复命令模式或路径。" },
+};
 const requestTool: Tool = {
   name: "request_command_rule",
-  description: "向桌面用户申请添加一条命令规则。仅在当前任务确需缺失的权限或用户要求禁用命令时申请。优先用最具体的模式；仅末尾独立的 * 匹配任意后续参数。写明具体任务、为什么需要此范围；被拒绝后停止申请。只有用户在桌面确认后才会保存。",
+  description: "向桌面用户申请添加一条命令规则。仅在当前任务确需缺失的权限或用户要求禁用命令时申请。优先用最具体的模式；仅末尾独立的 * 匹配任意后续参数。写明具体任务、为什么需要此范围；被拒绝后停止申请。只有用户在桌面确认后才会保存，默认仅临时生效。",
   inputSchema: { type: "object", required: ["list", "pattern", "reason"], additionalProperties: false, properties: {
     list: { type: "string", enum: ["allow", "deny"], description: "allow 白名单，deny 黑名单" },
     pattern: { type: "string", maxLength: 256, description: "如 npm install *" },
-    reason: { type: "string", maxLength: 1000, description: "说明当前任务、用途及所需范围。" },
+    ...reason,
+  } },
+};
+const requestDirectory: Tool = {
+  name: "request_directory_access",
+  description: "向桌面用户申请一个已存在目录的读取或写入权限。只申请当前任务真正需要的最小目录；授权会覆盖其全部子目录。用户可能改选其他目录或只给临时权限，申请通过后请重新查看已授权目录。被拒绝后停止申请。",
+  inputSchema: { type: "object", required: ["path", "read", "write", "reason"], additionalProperties: false, properties: {
+    path: { type: "string", maxLength: 4096, description: "目录的绝对路径，必须已存在" },
+    read: { type: "boolean", description: "是否需要读取" },
+    write: { type: "boolean", description: "是否需要写入" },
+    ...reason,
   } },
 };
 const execute: Tool = {
@@ -49,7 +62,7 @@ const output: Tool = {
 export function commandTools(context: CommandContext) {
   const tools = [desktopGrants, query, check];
   if (context.execution) tools.push(execute, output);
-  if (context.grants.ruleRequests && context.request) tools.push(requestTool);
+  if (context.grants.ruleRequests && context.request) tools.push(requestTool, requestDirectory);
   return tools;
 }
 
@@ -78,17 +91,13 @@ export function callCommandTool(name: string, args: Record<string, unknown>, con
       const result = name === "run_command" ? runner.run(origin, args) : runner.result(origin, args.jobId);
       return result.then(value => text(JSON.stringify(value)));
     }
-    case "request_command_rule": {
-      if (!ruleRequests || !context.request) throw new Error("桌面端已关闭规则申请，请由用户手动添加。");
-      const { list, pattern, reason } = args;
-      if (list !== "allow" && list !== "deny") throw new Error("请选择白名单或黑名单。");
-      const printable = (value: unknown, max: number): value is string => typeof value === "string"
-        && value.length <= max && !/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069]/u.test(value);
-      if (!printable(pattern, 256)) throw new Error("请填写单行命令模式，最多 256 字符。");
-      if (!printable(reason, 1000) || !reason.trim()) throw new Error("请清楚说明申请原因，写明任务及所需命令范围。");
-      const normalized = normalizePattern(pattern);
-      if (commands.some(rule => rule.list === list && "pattern" in rule && rule.pattern === normalized)) return text("规则已存在。");
-      return context.request({ list, pattern: normalized, reason: reason.trim() }).then(text);
+    case "request_command_rule":
+    case "request_directory_access": {
+      if (!ruleRequests || !context.request) throw new Error("桌面端已关闭权限申请，请由用户在桌面手动授权。");
+      // The desktop validates every field again; this copy only gives the model immediate feedback.
+      const request = parseRequest({ ...args, kind: name === "request_command_rule" ? "command" : "directory" });
+      if (satisfied(context.grants, request)) return text("权限已存在，可直接使用：" + summary(request));
+      return context.request(request).then(outcome => text(outcome.message));
     }
   }
 }

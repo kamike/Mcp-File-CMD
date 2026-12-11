@@ -3,6 +3,7 @@ type PanelName = import("./filesystem-status").ModuleName;
 type ListName = import("./filesystem-status").RuleList;
 type DirectoryItem = import("./filesystem-status").DirectoryGrant;
 type CommandItem = import("./filesystem-status").CommandRule;
+type UpdateInfo = import("./update-check").UpdateCheck;
 interface Window { desktop: import("./filesystem-status").DesktopAPI }
 
 const element = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -30,6 +31,15 @@ function baseName(path: string): string {
 }
 
 function selection() { return selections[active === "files" ? "files" : list]; }
+
+// Temporary approvals disappear on their own, so the list says how long one still has.
+function temporaryTag(expiresAt?: number) {
+  if (expiresAt === undefined) return undefined;
+  const minutes = Math.max(0, Math.ceil((expiresAt - Date.now()) / 60_000));
+  const left = minutes < 60 ? minutes + " 分钟"
+    : Math.floor(minutes / 60) + " 小时" + (minutes % 60 ? (minutes % 60) + " 分钟" : "");
+  return make("small", "temporary", "临时 · 剩 " + left);
+}
 
 function syncSelection() {
   const size = selection().size;
@@ -69,6 +79,8 @@ function directoryRow(dir: DirectoryItem) {
   info.append(make("strong", "", baseName(dir.path)), make("code", "", dir.path));
   open.append(tile, info);
   row.append(selectionBox(dir.path, dir.path), open);
+  const tag = temporaryTag(dir.expiresAt);
+  if (tag) row.append(tag);
   for (const permission of ["read", "write"] as const) {
     const label = make("label", "permission");
     const check = make("input", "");
@@ -91,6 +103,8 @@ function commandRow(rule: CommandItem) {
   const text = "pattern" in rule ? rule.pattern : [rule.program, ...rule.args].join(" ");
   row.append(selectionBox(rule.id, text), make("code", "command-text", text));
   if ("cwd" in rule) row.append(make("small", "", "工作目录 · " + rule.cwd));
+  const tag = temporaryTag(rule.expiresAt);
+  if (tag) row.append(tag);
   return row;
 }
 
@@ -106,7 +120,7 @@ function render() {
     tab.disabled = busy;
   });
   element("header").hidden = element(".breadcrumb").hidden = element(".panel-heading").hidden = !files;
-  element("#command-bar").hidden = files;
+  element("#command-bar").hidden = element("#command-intro").hidden = files;
   const requests = element<HTMLInputElement>("#rule-requests");
   requests.disabled = busy || !data;
   requests.checked = data?.ruleRequests ?? false;
@@ -140,8 +154,14 @@ function render() {
   const stateLabel = fs?.state === "ready" ? "文件服务运行中" : fs?.state === "paused" ? "文件服务已暂停" : fs ? "文件服务异常" : "等待读取配置";
   element("#side-status").textContent = stateLabel;
   element(".sidebar-status").dataset.state = fs?.state;
-  element("#status").textContent = busy ? "正在处理…" : files && fs?.state === "ready"
-    ? `Filesystem MCP ${fs.serverVersion} · Node.js ${fs.nodeVersion}` : "";
+  element("#status").textContent = busy ? "正在处理…" : "";
+  // The footer carries the released version of this app; the services it runs stay in the tooltip.
+  const version = button("#version");
+  version.textContent = data ? "v" + data.appVersion : "版本读取中";
+  version.disabled = busy || !data;
+  version.title = fs?.state === "ready"
+    ? `点击检查更新 · Filesystem MCP ${fs.serverVersion} · Node.js ${fs.nodeVersion}`
+    : "点击检查更新";
 }
 
 function message(error: unknown) {
@@ -288,4 +308,49 @@ element<HTMLFormElement>("#rule-form").onsubmit = event => {
     }
   });
 };
+// Release notes come from GitHub, so every line is inserted as text, never as markup.
+const updateDialog = element<HTMLDialogElement>("#update");
+const updateNote = element("#update-note");
+
+function renderNotes(notes: string) {
+  const lines = notes.split("\n").map(line => line.trim()).filter(Boolean);
+  element("#update-notes").replaceChildren(...(lines.length ? lines : ["本次更新没有提供说明。"]).map(line => {
+    const heading = /^#{1,6}\s+/.test(line);
+    const text = line.replace(/^#{1,6}\s+/, "").replace(/^[-*+]\s+/, "• ");
+    return make("p", heading ? "notes-heading" : "notes-line", text);
+  }));
+}
+
+function showUpdate(info: UpdateInfo) {
+  element("#update-summary").textContent = `当前版本 ${info.current}，最新版本 ${info.latest}。`;
+  renderNotes(info.notes);
+  if (!updateDialog.open) updateDialog.showModal();
+}
+
+button("#version").onclick = () => void perform(async () => {
+  updateNote.removeAttribute("data-state");
+  updateNote.textContent = "正在检查更新…";
+  try {
+    const info = await window.desktop.checkUpdate();
+    if (info.newer) {
+      updateNote.textContent = "发现新版本 " + info.latest;
+      updateNote.dataset.state = "update";
+      showUpdate(info);
+    } else {
+      updateNote.textContent = "已是最新版本 " + info.current;
+    }
+  } catch (error) {
+    updateNote.textContent = "检查更新失败：" + message(error);
+    updateNote.dataset.state = "error";
+  }
+});
+button("#close-update").onclick = button("#update-later").onclick = () => updateDialog.close();
+button("#update-now").onclick = () => {
+  updateDialog.close();
+  void window.desktop.openRelease().catch(error => {
+    updateNote.textContent = "打开下载页面失败：" + message(error);
+    updateNote.dataset.state = "error";
+  });
+};
+
 void perform(async () => { data = await window.desktop.load(); });

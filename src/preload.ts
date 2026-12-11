@@ -13,6 +13,8 @@ const api: DesktopAPI = {
   addRule: (list, pattern) => ipcRenderer.invoke("grants:add-rule", list, pattern),
   remove: (module, ids) => ipcRenderer.invoke("grants:remove", module, ids),
   retry: () => ipcRenderer.invoke("filesystem:retry"),
+  checkUpdate: () => ipcRenderer.invoke("app:check-update"),
+  openRelease: () => ipcRenderer.invoke("app:open-release"),
 };
 
 contextBridge.exposeInMainWorld("desktop", api);

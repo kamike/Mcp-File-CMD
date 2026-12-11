@@ -9,11 +9,22 @@ export interface DirectoryGrant {
   path: string;
   read: boolean;
   write: boolean;
+  /** Temporary grants disappear once this timestamp passes; permanent grants omit it. */
+  expiresAt?: number;
 }
 
 export type CommandRule =
-  | { id: string; list: RuleList; pattern: string }
-  | { id: string; list: "allow"; program: string; args: string[]; cwd: string };
+  | { id: string; list: RuleList; pattern: string; expiresAt?: number }
+  | { id: string; list: "allow"; program: string; args: string[]; cwd: string; expiresAt?: number };
+
+// A permission the AI side asks for. Only the desktop user can turn one into a grant.
+export type AccessRequest =
+  | { kind: "command"; list: RuleList; pattern: string; reason: string }
+  | { kind: "directory"; path: string; read: boolean; write: boolean; reason: string };
+
+export type RequestStatus = "approved" | "denied" | "pending";
+export interface RequestOutcome { status: RequestStatus; message: string }
+export interface RequestEnvelope { client: string; request: AccessRequest }
 
 export interface Grants {
   directOrigins?: string[];
@@ -25,6 +36,8 @@ export interface Grants {
 export interface Dashboard extends Grants {
   webOrigins: string[];
   webError?: string;
+  /** The released version of this desktop app, shown at the bottom of the window. */
+  appVersion: string;
   filesystem: FilesystemStatus;
   connection: { command: string; args: string[]; env: { ELECTRON_RUN_AS_NODE: string } };
 }
@@ -41,4 +54,6 @@ export interface DesktopAPI {
   addRule(list: RuleList, pattern: string): Promise<Dashboard>;
   remove(module: ModuleName, ids: string[]): Promise<Dashboard>;
   retry(): Promise<Dashboard>;
+  checkUpdate(): Promise<import("./update-check").UpdateCheck>;
+  openRelease(): Promise<void>;
 }

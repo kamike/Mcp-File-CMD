@@ -67,7 +67,23 @@ code { font-family: "IBM Plex Mono", ui-monospace, monospace; }
 #empty { display: grid; align-content: safe center; justify-items: center; text-align: center; padding: 15px; }
 .empty-glyph { width: 42px; height: 42px; margin-bottom: 8px; background: #f0f4ef; color: #678473; }
 #empty p, dialog p { color: var(--muted); font-size: 13px; margin-top: 4px; }
-#status { font-size: 12px; color: var(--muted); min-height: 18px; }
+.app-status { display: flex; align-items: center; gap: 10px; min-height: 26px; font-size: 12px; color: var(--muted); }
+#status, #update-note { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+#status:empty, #update-note:empty { display: none; }
+#version { padding: 3px 10px; border-radius: 999px; font-size: 12px; color: var(--accent); }
+#update-note[data-state="update"] { color: #7a5a16; font-weight: 600; }
+#update-note[data-state="error"] { color: #a04b2c; }
+#command-intro { flex: none; border: 1px solid var(--edge); border-radius: 13px; background: var(--tint); padding: 15px 18px; }
+#command-intro h2 { color: var(--accent); font-size: 19px; letter-spacing: -.02em; margin-bottom: 6px; }
+#command-intro p { margin-top: 3px; font-size: 13px; color: #3f5468; }
+#command-intro code { background: #ffffffcc; border-radius: 4px; padding: 0 5px; color: #2d4a70; }
+#update { width: min(520px,92vw); max-height: 86vh; overflow-y: auto; }
+#update-notes { max-height: 42vh; overflow-y: auto; border-radius: 8px; background: #f2f6f3; padding: 10px 14px; }
+#update-notes p { margin: 4px 0; font-size: 13px; color: #40564a; overflow-wrap: anywhere; }
+#update-notes .notes-heading { font-weight: 600; color: #22443a; }
+#update-summary { font-size: 14px; color: #22443a; }
+#update h3 { margin: 16px 0 6px; font-size: 15px; }
+.update-hint { font-size: 12px; }
 #feedback { display: flex; align-items: center; gap: 9px; background: #fff1e6; color: #884621; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
 #feedback span { max-height: 60px; overflow: auto; overflow-wrap: anywhere; flex: 1; }
 dialog { border: 1px solid var(--edge); border-radius: 14px; width: min(450px,90vw); padding: 24px; color: inherit; box-shadow: 0 16px 60px #112b2630; }
@@ -84,8 +100,9 @@ dialog p { margin-top: 15px; }
 .command-row { display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-bottom: 1px solid #edf1f3; cursor: pointer; }
 .command-text { flex: 1; min-width: 0; font-size: 13px; color: #29405b; }
 .command-row small { max-width: 40%; }
+.temporary { flex: none; margin-left: auto; border-radius: 999px; padding: 2px 9px; font-size: 12px; background: #fbf1da; color: #7a5a16; }
+.command-row .temporary { margin-left: 0; }
 body[data-module="commands"] main { gap: 8px; }
-body[data-module="commands"] #status:empty { display: none; }
 body[data-module="commands"] #empty { align-content: start; padding: 26px; color: var(--muted); font-size: 13px; }
 fieldset { margin: 16px 0; padding: 0; border: 0; }
 legend, label[for="pattern"] { display: block; margin-bottom: 6px; font-weight: 600; }
