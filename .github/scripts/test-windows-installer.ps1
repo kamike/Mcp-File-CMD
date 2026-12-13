@@ -35,6 +35,18 @@ foreach ($attempt in 1..2) {
 }
 
 Run-Setup $uninstall '/S'
-if (Test-Path $app) { throw 'Uninstall left the application installed' }
-$entries = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
-if ($entries | Where-Object { $_.DisplayName -like 'Mcp-File-CMD*' }) { throw 'Uninstall left a registered installation' }
+# NSIS can hand off to a temporary copy. Verify the actual cleanup after /S returns.
+$timer = [Diagnostics.Stopwatch]::StartNew()
+while ($true) {
+    $appPresent = Test-Path -LiteralPath $app
+    $remaining = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+        Where-Object { $_.DisplayName -like 'Mcp-File-CMD*' })
+    if (!$appPresent -and !$remaining.Count) {
+        Write-Host "Uninstall verified $($timer.ElapsedMilliseconds) ms after /S returned"
+        break
+    }
+    if ($timer.Elapsed.TotalSeconds -ge 60) {
+        throw "Uninstall timed out: $app present=$appPresent; remaining keys: $($remaining.PSChildName -join ', ')"
+    }
+    Start-Sleep -Milliseconds 500
+}
