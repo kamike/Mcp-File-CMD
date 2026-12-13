@@ -30,7 +30,7 @@ nav button[aria-current] { background: #304e42; color: #e4f6d8; border-color: #4
 [data-state="error"] .dot { background: #f0a38a; }
 main { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 24px clamp(18px,3.5vw,44px) 14px; gap: 16px; }
 .breadcrumb { font-size: 12px; color: var(--muted); }
-.breadcrumb span { color: #a4b3aa; margin: 0 7px; }
+.breadcrumb .separator { color: #a4b3aa; margin: 0 7px; }
 .breadcrumb b { color: #375043; }
 header { position: relative; flex: none; isolation: isolate; overflow: hidden; border-radius: 15px; border: 1px solid var(--edge); background: var(--tint); padding: 23px 26px; }
 h1, h2, p { margin: 0; }
@@ -95,7 +95,7 @@ dialog p { margin-top: 15px; }
 .list-switch { display: flex; padding: 3px; gap: 2px; border-radius: 7px; background: #eef1f5; }
 .list-switch button { background: transparent; border: 0; padding: 4px 10px; color: #536574; font-size: 13px; }
 .list-switch button[aria-pressed="true"] { background: white; color: #274968; box-shadow: 0 1px 3px #20385224; }
-.list-switch span { margin-left: 2px; font-size: 11px; }
+.list-switch .count { margin-left: 2px; font-size: 11px; }
 #new-rule { font-size: 13px; padding: 6px 10px; }
 .command-row { display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-bottom: 1px solid #edf1f3; cursor: pointer; }
 .command-text { flex: 1; min-width: 0; font-size: 13px; color: #29405b; }
@@ -125,8 +125,8 @@ footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
   .panel-heading { padding-block: 9px; }
 }
 
-#open-guide, #quit-app { margin-bottom: 8px; text-align: left; color: #d9e8df; background: transparent; border-color: #405f50; }
-#open-guide { margin-top: auto; }
+#language, #open-guide, #quit-app { margin-bottom: 8px; text-align: left; color: #d9e8df; background: transparent; border-color: #405f50; }
+#language { margin-top: auto; }
 #guide { width: min(590px, 92vw); max-height: 88vh; overflow-y: auto; }
 .guide-heading, .copy-row { display: flex; align-items: center; gap: 12px; }
 .guide-heading { justify-content: space-between; }

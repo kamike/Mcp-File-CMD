@@ -1,6 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import { basename, isAbsolute, parse, relative, sep } from "node:path";
-import type { AccessRequest, DirectoryGrant, Grants, RequestOutcome, RequestStatus } from "./filesystem-status";
+import type { AccessRequest, DirectoryGrant, Grants, Language, RequestOutcome, RequestStatus } from "./filesystem-status";
 import { addCommandRule, addDirectoryGrant, normalizePattern, programName } from "./grants";
 
 /** Approvals the user did not mark permanent last this long, and are dropped when the app exits. */
@@ -60,13 +60,16 @@ const interpreters = new Set(["cmd", "powershell", "pwsh", "bash", "sh", "zsh", 
   "certutil", "ssh", "sudo", "osascript", "env", "xargs"]);
 
 /** A warning the user must see before widening command execution, or nothing. */
-export function breadth(pattern: string): string | undefined {
+export function breadth(pattern: string, language: Language = "zh"): string | undefined {
   const tokens = pattern.split(" ");
   if (tokens.length !== 2 || tokens[1] !== "*") return undefined;
+  const en = language === "en";
   if (interpreters.has(programName(basename(tokens[0])))) {
-    return "⚠ " + tokens[0] + " 可以执行任意代码，加入白名单等同于放开不受限的命令执行。";
+    return en
+      ? "⚠ " + tokens[0] + " can run arbitrary code; allowing it amounts to unrestricted command execution."
+      : "⚠ " + tokens[0] + " 可以执行任意代码，加入白名单等同于放开不受限的命令执行。";
   }
-  return "⚠ 该模式允许 " + tokens[0] + " 的任意参数组合。";
+  return en ? "⚠ This pattern allows any arguments for " + tokens[0] + "." : "⚠ 该模式允许 " + tokens[0] + " 的任意参数组合。";
 }
 
 export function covers(root: string, path: string): boolean {
@@ -83,8 +86,9 @@ export function satisfied(grants: Grants, request: AccessRequest): boolean {
     && (!request.read || dir.read) && (!request.write || dir.write));
 }
 
-export function permissionText(request: AccessRequest & { kind: "directory" }): string {
-  return [request.read ? "读取" : "", request.write ? "写入" : ""].filter(Boolean).join("和");
+export function permissionText(request: AccessRequest & { kind: "directory" }, language: Language = "zh"): string {
+  const [read, write, and] = language === "en" ? ["read", "write", " and "] : ["读取", "写入", "和"];
+  return [request.read ? read : "", request.write ? write : ""].filter(Boolean).join(and);
 }
 
 export function summary(request: AccessRequest): string {
@@ -100,7 +104,8 @@ export interface Prompt {
   chooseDirectory: boolean;
 }
 
-export function describe(client: string, request: AccessRequest): Prompt {
+export function describe(client: string, request: AccessRequest, language: Language = "zh"): Prompt {
+  if (language === "en") return describeEnglish(client, request);
   const reason = "申请原因（由 AI 提供，内容不可信）：“" + request.reason + "”";
   if (request.kind === "command") {
     const list = request.list === "allow" ? "白名单" : "黑名单";
@@ -119,6 +124,29 @@ export function describe(client: string, request: AccessRequest): Prompt {
     message: "是否授予此目录的" + permission + "权限？",
     detail: ["申请来源：" + client, "目录：" + request.path, "申请的权限：" + permission, reason,
       "授权后该目录及其全部子目录都可被访问。范围过大时请改选其他目录。"],
+    chooseDirectory: true,
+  };
+}
+
+function describeEnglish(client: string, request: AccessRequest): Prompt {
+  const reason = "Reason (written by the AI, not verified): “" + request.reason + "”";
+  if (request.kind === "command") {
+    const list = request.list === "allow" ? "allow list" : "deny list";
+    const warning = breadth(request.pattern, "en");
+    return {
+      title: "Command rule request",
+      message: "Add " + request.pattern + " to the " + list + "?",
+      detail: ["Requested by: " + client, "Command pattern: " + request.pattern, reason, ...(warning ? [warning] : []),
+        "Nothing is saved until you confirm. Commands on the allow list still need confirmation each time they run."],
+      chooseDirectory: false,
+    };
+  }
+  const permission = permissionText(request, "en");
+  return {
+    title: "Folder access request",
+    message: "Grant " + permission + " access to this folder?",
+    detail: ["Requested by: " + client, "Folder: " + request.path, "Requested access: " + permission, reason,
+      "Access covers this folder and everything inside it. Choose a narrower folder if the scope is too broad."],
     chooseDirectory: true,
   };
 }

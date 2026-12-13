@@ -4,6 +4,8 @@ export type FilesystemStatus =
   | { state: "error"; message: string };
 
 export type ModuleName = "files" | "commands";
+/** Interface language of the desktop app; AI-facing tool messages are not translated. */
+export type Language = "zh" | "en";
 export type RuleList = "allow" | "deny";
 export interface DirectoryGrant {
   path: string;
@@ -38,6 +40,7 @@ export interface Dashboard extends Grants {
   webError?: string;
   /** The released version of this desktop app, shown at the bottom of the window. */
   appVersion: string;
+  language: Language;
   filesystem: FilesystemStatus;
   connection: { command: string; args: string[]; env: { ELECTRON_RUN_AS_NODE: string } };
 }
@@ -56,4 +59,5 @@ export interface DesktopAPI {
   retry(): Promise<Dashboard>;
   checkUpdate(): Promise<import("./update-check").UpdateCheck>;
   openRelease(): Promise<void>;
+  setLanguage(language: Language): Promise<Dashboard>;
 }
