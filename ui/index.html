@@ -10,47 +10,48 @@
 </head>
 <body>
   <aside>
-    <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span><strong>本机工具台</strong></div>
-    <nav aria-label="MCP 模块">
-      <button data-module="files" aria-current="page"><i class="icon folder"></i><span>文件 MCP</span></button>
-      <button data-module="commands"><i class="icon terminal"></i><span>命令MCP</span></button>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span><strong data-i18n="app.name">本机工具台</strong></div>
+    <nav data-i18n-aria="nav.label" aria-label="MCP 模块">
+      <button data-module="files" aria-current="page"><i class="icon folder"></i><span data-i18n="module.files">文件 MCP</span></button>
+      <button data-module="commands"><i class="icon terminal"></i><span data-i18n="module.commands">命令MCP</span></button>
     </nav>
-    <button id="open-guide" aria-haspopup="dialog" aria-controls="guide">连接指南</button>
-    <button id="quit-app">退出软件</button>
+    <button id="language" type="button" data-i18n-title="language.title" title="切换界面语言"><span aria-hidden="true">🌐</span> <span id="language-label">English</span></button>
+    <button id="open-guide" aria-haspopup="dialog" aria-controls="guide" data-i18n="guide.open">连接指南</button>
+    <button id="quit-app" data-i18n="app.quit">退出软件</button>
     <div class="sidebar-status"><span class="dot"></span><span id="side-status">正在读取配置</span></div>
   </aside>
   <main>
-    <div class="breadcrumb">本机工具台 <span>/</span> <b id="crumb">文件 MCP</b></div>
+    <div class="breadcrumb"><span data-i18n="app.name">本机工具台</span> <span class="separator">/</span> <b id="crumb" data-i18n="module.files">文件 MCP</b></div>
     <header>
       <div class="hero-art" aria-hidden="true"><i class="icon folder"></i></div>
-      <h1 id="title">文件 MCP</h1>
-      <p id="description">添加本地目录授予读写权限后，AI 可以通过 MCP 操作授权的目录。标为「临时」的授权到期或退出软件后失效。</p>
-      <button id="add" class="primary" disabled><span aria-hidden="true">＋</span> <span id="add-label">授权目录</span></button>
+      <h1 id="title" data-i18n="module.files">文件 MCP</h1>
+      <p id="description" data-i18n="files.description">添加本地目录授予读写权限后，AI 可以通过 MCP 操作授权的目录。标为「临时」的授权到期或退出软件后失效。</p>
+      <button id="add" class="primary" disabled><span aria-hidden="true">＋</span> <span id="add-label" data-i18n="files.add">授权目录</span></button>
     </header>
     <section id="command-intro" aria-labelledby="command-intro-title" hidden>
-      <h2 id="command-intro-title">命令MCP</h2>
-      <p>添加白名单命令后，AI 才可以通过 MCP 调用你授权的命令。</p>
-      <p>如果禁止某一类命令，就添加黑名单。</p>
-      <p>添加命令中的 <code>*</code> 表示匹配任意字符。</p>
-      <p><strong>黑名单优先匹配。</strong></p>
+      <h2 id="command-intro-title" data-i18n="module.commands">命令MCP</h2>
+      <p data-i18n="commands.introAllow">添加白名单命令后，AI 才可以通过 MCP 调用你授权的命令。</p>
+      <p data-i18n="commands.introDeny">如果禁止某一类命令，就添加黑名单。</p>
+      <p><span data-i18n="commands.introWildcardBefore">添加命令中的 </span><code>*</code><span data-i18n="commands.introWildcardAfter"> 表示匹配任意字符。</span></p>
+      <p><strong data-i18n="commands.introPriority">黑名单优先匹配。</strong></p>
     </section>
-    <div id="feedback" role="alert" hidden><span></span><button id="retry" hidden>重试</button></div>
-    <section class="panel" aria-label="授权列表">
+    <div id="feedback" role="alert" hidden><span></span><button id="retry" hidden data-i18n="common.retry">重试</button></div>
+    <section class="panel" data-i18n-aria="panel.label" aria-label="授权列表">
       <div id="command-bar" hidden>
-        <div class="list-switch" role="group" aria-label="命令名单">
-          <button data-list="allow" aria-pressed="true">白名单 <span></span></button>
-          <button data-list="deny" aria-pressed="false">黑名单 <span></span></button>
+        <div class="list-switch" role="group" data-i18n-aria="commands.lists" aria-label="命令名单">
+          <button data-list="allow" aria-pressed="true"><span data-i18n="list.allow">白名单</span> <span class="count"></span></button>
+          <button data-list="deny" aria-pressed="false"><span data-i18n="list.deny">黑名单</span> <span class="count"></span></button>
         </div>
-        <label><input type="checkbox" id="rule-requests" disabled> 允许 AI 客户端申请命令规则或目录权限</label>
-        <button id="new-rule" class="primary">＋ 添加规则</button>
+        <label><input type="checkbox" id="rule-requests" disabled> <span data-i18n="commands.requests">允许 AI 客户端申请命令规则或目录权限</span></label>
+        <button id="new-rule" class="primary"><span aria-hidden="true">＋</span> <span data-i18n="commands.addRule">添加规则</span></button>
       </div>
-      <div class="panel-heading"><h2 id="list-title">已授权目录</h2><span id="count">0</span></div>
+      <div class="panel-heading"><h2 id="list-title" data-i18n="files.listTitle">已授权目录</h2><span id="count">0</span></div>
       <div class="toolbar">
-        <label><input id="all" type="checkbox" disabled> 全选</label>
+        <label><input id="all" type="checkbox" disabled> <span data-i18n="common.selectAll">全选</span></label>
         <span id="selection"></span>
-        <button id="remove" disabled>移除所选</button>
+        <button id="remove" disabled data-i18n="common.removeSelected">移除所选</button>
       </div>
-      <div id="entries" aria-label="授权项目" tabindex="0"></div>
+      <div id="entries" data-i18n-aria="panel.entries" aria-label="授权项目" tabindex="0"></div>
       <div id="empty" hidden><div class="empty-glyph"><i class="icon folder"></i></div><strong></strong><p></p></div>
     </section>
     <div class="app-status">
@@ -60,62 +61,62 @@
     </div>
   </main>
   <dialog id="guide" aria-labelledby="guide-title">
-    <div class="guide-heading"><h2 id="guide-title">连接指南</h2><button id="close-guide" autofocus>关闭</button></div>
-    <label for="client-format">连接方式</label>
+    <div class="guide-heading"><h2 id="guide-title" data-i18n="guide.open">连接指南</h2><button id="close-guide" autofocus data-i18n="common.close">关闭</button></div>
+    <label for="client-format" data-i18n="guide.format">连接方式</label>
     <select id="client-format">
-      <option value="web">LibreChat 网页（本机 HTTP）</option>
+      <option value="web" data-i18n="guide.web">LibreChat 网页（本机 HTTP）</option>
       <option value="claude">Claude Desktop（stdio）</option>
       <option value="cursor">Cursor（stdio）</option>
       <option value="vscode">VS Code（stdio）</option>
-      <option value="other">其他本机 stdio 客户端</option>
+      <option value="other" data-i18n="guide.other">其他本机 stdio 客户端</option>
     </select>
     <section id="web-guide">
-      <fieldset><legend>允许以下站点直接使用已授权的目录和白名单命令</legend>
-        <p>勾选后，该站点可按当前目录权限读写文件，并以当前系统用户身份执行匹配的命令。新增命令规则仍需确认。</p>
+      <fieldset><legend data-i18n="guide.directLegend">允许以下站点直接使用已授权的目录和白名单命令</legend>
+        <p data-i18n="guide.directNote">勾选后，该站点可按当前目录权限读写文件，并以当前系统用户身份执行匹配的命令。新增命令规则仍需确认。</p>
         <div id="direct-origins"></div>
       </fieldset>
       <code id="web-url">http://localhost:17329/mcp</code>
-      <button id="copy-url">复制链接</button> <span id="url-status" role="status"></span>
+      <button id="copy-url" data-i18n="guide.copyUrl">复制链接</button> <span id="url-status" role="status"></span>
     </section>
     <section id="stdio-guide" hidden>
-    <h3>1. 授权文件夹</h3>
-    <p>在「文件 MCP → 授权目录」选择文件夹，勾选读或写权限。</p>
-    <h3>2. 配置本机 stdio 客户端</h3>
-    <p>客户端通过命令启动服务，配置完成后可以关闭桌面应用。</p>
+    <h3 data-i18n="guide.step1">1. 授权文件夹</h3>
+    <p data-i18n="guide.step1Text">在「文件 MCP → 授权目录」选择文件夹，勾选读或写权限。</p>
+    <h3 data-i18n="guide.step2">2. 配置本机 stdio 客户端</h3>
+    <p data-i18n="guide.step2Text">客户端通过命令启动服务，配置完成后可以关闭桌面应用。</p>
     <p id="config-location"></p>
-    <p>已有其他服务时，只合并 <code>mcp-file-cmd</code> 条目。路径已按本机生成，移动项目后请重新复制。</p>
-    <pre id="client-config" tabindex="0" aria-label="客户端配置"></pre>
-    <div class="copy-row"><button id="copy-config">复制配置</button><span id="copy-status" role="status"></span></div>
-    <h3>3. 验证连接</h3>
-    <p>保存配置后，重启客户端或重新启动该 MCP 服务。授权了「读」权限后，试着让助手“用 mcp-file-cmd 列出允许访问的目录”，核对返回的目录，再让它列出其中的文件。</p>
-    <details><summary>连接失败或工具列表为空？</summary>
-      <p>启动失败时，核对 command、args 和 env 是否完整，并确认客户端与工具台在同一台电脑上运行。LibreChat 网页请选择上方的「LibreChat 网页（本机 HTTP）」。</p>
-      <p>列表为空或操作被拒绝时，检查对应目录的读写权限。权限修改会在下一次调用时读取，客户端若缓存了工具列表，请重新连接。</p>
+    <p><span data-i18n="guide.mergeBefore">已有其他服务时，只合并 </span><code>mcp-file-cmd</code><span data-i18n="guide.mergeAfter"> 条目。路径已按本机生成，移动项目后请重新复制。</span></p>
+    <pre id="client-config" tabindex="0" data-i18n-aria="guide.configLabel" aria-label="客户端配置"></pre>
+    <div class="copy-row"><button id="copy-config" data-i18n="guide.copyConfig">复制配置</button><span id="copy-status" role="status"></span></div>
+    <h3 data-i18n="guide.step3">3. 验证连接</h3>
+    <p data-i18n="guide.step3Text">保存配置后，重启客户端或重新启动该 MCP 服务。授权了「读」权限后，试着让助手“用 mcp-file-cmd 列出允许访问的目录”，核对返回的目录，再让它列出其中的文件。</p>
+    <details><summary data-i18n="guide.troubleTitle">连接失败或工具列表为空？</summary>
+      <p data-i18n="guide.troubleStart">启动失败时，核对 command、args 和 env 是否完整，并确认客户端与工具台在同一台电脑上运行。LibreChat 网页请选择上方的「LibreChat 网页（本机 HTTP）」。</p>
+      <p data-i18n="guide.troubleEmpty">列表为空或操作被拒绝时，检查对应目录的读写权限。权限修改会在下一次调用时读取，客户端若缓存了工具列表，请重新连接。</p>
     </details>
-    <p class="cmd-note"><strong>命令MCP</strong> 可查询当前名单和检查命令是否匹配。在「命令MCP」开启申请后，网页和 stdio 客户端都可申请命令规则或目录权限，由用户在桌面逐条审批；stdio 客户端申请时需保持桌面应用运行。</p>
+    <p class="cmd-note"><strong data-i18n="module.commands">命令MCP</strong><span data-i18n="guide.cmdNote"> 可查询当前名单和检查命令是否匹配。在「命令MCP」开启申请后，网页和 stdio 客户端都可申请命令规则或目录权限，由用户在桌面逐条审批；stdio 客户端申请时需保持桌面应用运行。</span></p>
     </section>
   </dialog>
   <dialog id="picker" aria-labelledby="picker-title">
     <form id="rule-form">
-      <h2 id="picker-title">添加命令规则</h2>
-      <fieldset><legend>添加到</legend>
-        <label><input type="radio" name="list" value="allow" checked> 白名单</label>
-        <label><input type="radio" name="list" value="deny"> 黑名单</label>
+      <h2 id="picker-title" data-i18n="rule.title">添加命令规则</h2>
+      <fieldset><legend data-i18n="rule.addTo">添加到</legend>
+        <label><input type="radio" name="list" value="allow" checked> <span data-i18n="list.allow">白名单</span></label>
+        <label><input type="radio" name="list" value="deny"> <span data-i18n="list.deny">黑名单</span></label>
       </fieldset>
-      <label for="pattern">命令模式</label>
+      <label for="pattern" data-i18n="rule.pattern">命令模式</label>
       <input id="pattern" placeholder="git *" autocomplete="off" spellcheck="false" required aria-describedby="pattern-help">
-      <p id="pattern-help">末尾的 * 匹配任意数量的参数。例如 git * 匹配 Git 的所有子命令。黑名单优先。</p>
+      <p id="pattern-help" data-i18n="rule.help">末尾的 * 匹配任意数量的参数。例如 git * 匹配 Git 的所有子命令。黑名单优先。</p>
       <p id="rule-error" role="alert" hidden></p>
-      <footer><button type="button" id="cancel">取消</button><button class="primary" id="confirm" disabled>添加规则</button></footer>
+      <footer><button type="button" id="cancel" data-i18n="common.cancel">取消</button><button class="primary" id="confirm" disabled data-i18n="commands.addRule">添加规则</button></footer>
     </form>
   </dialog>
   <dialog id="update" aria-labelledby="update-title">
-    <div class="guide-heading"><h2 id="update-title">发现新版本</h2><button id="close-update" autofocus>关闭</button></div>
+    <div class="guide-heading"><h2 id="update-title" data-i18n="update.title">发现新版本</h2><button id="close-update" autofocus data-i18n="common.close">关闭</button></div>
     <p id="update-summary"></p>
-    <h3>更新日志</h3>
+    <h3 data-i18n="update.notes">更新日志</h3>
     <div id="update-notes"></div>
-    <p class="update-hint">点击「更新」会在浏览器打开 GitHub 下载页面，请选择对应系统的安装包。</p>
-    <footer><button type="button" id="update-later">稍后再说</button><button type="button" class="primary" id="update-now">更新</button></footer>
+    <p class="update-hint" data-i18n="update.hint">点击「更新」会在浏览器打开 GitHub 下载页面，请选择对应系统的安装包。</p>
+    <footer><button type="button" id="update-later" data-i18n="update.later">稍后再说</button><button type="button" class="primary" id="update-now" data-i18n="update.now">更新</button></footer>
   </dialog>
 </body>
 </html>
