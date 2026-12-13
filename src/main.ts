@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell, Tray } from "electron";
 import { Filesystem } from "./filesystem";
 import { addCommandRule, dropTemporary, readGrants, saveGrants } from "./grants";
-import type { AccessRequest, Dashboard, Grants, ModuleName, RequestOutcome, RuleList } from "./filesystem-status";
+import type { AccessRequest, Dashboard, Grants, Language, ModuleName, RequestOutcome, RuleList } from "./filesystem-status";
+import { desktopText, isLanguage, readLanguage, saveLanguage } from "./locale";
 import { startWebConnection, webOrigins } from "./web-connection";
 
 import { AccessReview, describe, summary, temporaryGrant } from "./access-review";
@@ -19,6 +20,10 @@ const approvalToken = randomBytes(32).toString("hex");
 const review = new AccessReview(() => [app.getPath("userData"), app.getPath("appData"),
   app.getAppPath(), dirname(process.execPath)]);
 const temporaryHours = Math.round(temporaryGrant / 3_600_000);
+// The interface language for the dashboard, tray and desktop dialogs. Tool replies to AI stay unchanged.
+let language: Language = "zh";
+let preferencesFile: string;
+const text = () => desktopText[language];
 let activeWeb: Awaited<ReturnType<typeof startWebConnection>> | undefined;
 let webError = "";
 function foregroundWindow(): BrowserWindow {
@@ -33,7 +38,7 @@ function foregroundWindow(): BrowserWindow {
 
 async function chooseDirectory(defaultPath: string): Promise<string | undefined> {
   const result = await dialog.showOpenDialog(foregroundWindow(), {
-    title: "选择要授权的目录", buttonLabel: "授权所选目录", defaultPath,
+    title: text().chooseDirectory, buttonLabel: text().authorizeSelected, defaultPath,
     properties: ["openDirectory"],
   });
   return result.canceled ? undefined : result.filePaths[0];
@@ -46,7 +51,8 @@ async function requestAccess(client: string, request: AccessRequest): Promise<Re
   const verdict = await review.prepare(client, request, grants);
   if (verdict.kind === "settled") return verdict.outcome;
   let target = verdict.request;
-  const prompt = describe(client, target);
+  const prompt = describe(client, target, language);
+  const t = text();
   const pending = new AbortController();
   pendingRequest = pending;
   try {
@@ -54,10 +60,10 @@ async function requestAccess(client: string, request: AccessRequest): Promise<Re
     const whitelist = target.kind === "command" && target.list === "allow";
     const result = await dialog.showMessageBox(foregroundWindow(), {
       type: "question", title: prompt.title, message: prompt.message,
-      detail: (whitelist ? prompt.detail : [...prompt.detail, "默认只授权 " + temporaryHours + " 小时，退出桌面应用后失效。"]).join("\n\n"),
-      buttons: prompt.chooseDirectory ? ["拒绝", "改选目录…", "允许"] : ["拒绝", whitelist ? "永久加入白名单" : "允许"],
+      detail: (whitelist ? prompt.detail : [...prompt.detail, t.temporaryNote(temporaryHours)]).join("\n\n"),
+      buttons: prompt.chooseDirectory ? [t.deny, t.chooseOther, t.allow] : [t.deny, whitelist ? t.permanentAllow : t.allow],
       defaultId: 0, cancelId: 0, signal,
-      ...(!whitelist && { checkboxLabel: "始终保留此授权", checkboxChecked: false }),
+      ...(!whitelist && { checkboxLabel: t.keepGrant, checkboxChecked: false }),
     });
     const refusal = { status: "denied" as const, message: "用户已拒绝此申请，请改由用户在桌面手动授权。" };
     if (signal.aborted) return { status: "denied", message: "申请已超时，请让用户在桌面处理后重试。" };
@@ -126,6 +132,7 @@ function snapshot(): Dashboard {
     ...grants,
     webError, webOrigins: [...webOrigins],
     appVersion: app.getVersion(),
+    language,
     filesystem: filesystem.status,
     connection: {
       command: process.execPath,
@@ -151,8 +158,8 @@ async function update(next: Grants): Promise<Dashboard> {
 async function chooseDirectories(): Promise<string[]> {
   if (!window) return [];
   const result = await dialog.showOpenDialog(window, {
-    title: "选择授权给文件 MCP 的目录",
-    buttonLabel: "授权所选目录",
+    title: text().chooseDirectories,
+    buttonLabel: text().authorizeSelected,
     properties: ["openDirectory", "multiSelections"],
   });
   if (result.canceled) return [];
@@ -195,6 +202,15 @@ function installHandlers(): void {
     });
   };
   handle("grants:load", async () => snapshot());
+  handle("app:set-language", async (next: unknown) => {
+    if (!isLanguage(next)) throw new Error("Unsupported language.");
+    if (next !== language) {
+      await saveLanguage(preferencesFile, next);
+      language = next;
+      updateTrayMenu();
+    }
+    return snapshot();
+  });
   handle("grants:add-directories", async () => {
     const paths = new Set(await chooseDirectories());
     for (const dir of grants.directories) paths.delete(dir.path);
@@ -247,17 +263,22 @@ function createWindowsTray(): void {
   tray = new Tray(icon);
   const open = () => { if (!quitting) foregroundWindow(); };
   tray.setToolTip("Mcp-File-CMD");
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "打开本机工具台", click: open },
-    { type: "separator" },
-    { label: "退出 Mcp-File-CMD", click: () => app.quit() },
-  ]));
+  updateTrayMenu();
   tray.on("click", open);
+}
+
+function updateTrayMenu(): void {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: text().trayOpen, click: () => { if (!quitting) foregroundWindow(); } },
+    { type: "separator" },
+    { label: text().trayQuit, click: () => app.quit() },
+  ]));
 }
 
 function createWindow(): void {
   window = new BrowserWindow({
-    title: "本机工具台", width: 980, height: 690, minWidth: 620, minHeight: 490,
+    title: text().windowTitle, width: 980, height: 690, minWidth: 620, minHeight: 490,
     show: false, backgroundColor: "#f6f8f7", autoHideMenuBar: true,
     webPreferences: { preload: join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
   });
@@ -277,8 +298,10 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", () => {
     if (app.isReady() && !quitting) foregroundWindow();
   });
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     configFile = join(app.getPath("userData"), "local-grants.json");
+    preferencesFile = join(app.getPath("userData"), "preferences.json");
+    language = await readLanguage(preferencesFile, app.getLocale());
     void serialize(async () => {
       grants = await readGrants(configFile);
       // Temporary approvals from an earlier session must not survive a restart.

@@ -59,6 +59,21 @@ test("text from the model cannot forge extra lines in the desktop dialog", () =>
   assert.ok(directory.detail.some(line => line.includes("全部子目录")));
 });
 
+test("desktop dialogs follow the interface language", () => {
+  const command = prompt("librechat", commandRequest, "en");
+  assert.equal(command.title, "Command rule request");
+  assert.equal(command.detail[0], "Requested by: librechat");
+  assert.ok(command.detail.some(line => line.includes(reason) && line.includes("not verified")));
+  assert.match(command.detail.join(""), /saved permanently.*run matching commands directly/);
+  const broad = prompt("librechat", { kind: "command", list: "allow", pattern: "git *", reason }, "en");
+  assert.ok(broad.detail.some(line => line.includes("any arguments")));
+  const directory = prompt("cursor", { kind: "directory", path: process.cwd(), read: true, write: true, reason }, "en");
+  assert.match(directory.message, /read and write/);
+  assert.equal(directory.chooseDirectory, true);
+  // Without a language the dialogs stay in Chinese.
+  assert.equal(prompt("cursor", commandRequest).title, "命令规则申请");
+});
+
 test("breadth warns about wildcards and covers follows directory containment", () => {
   assert.match(breadth("bash *"), /执行任意代码/);
   assert.match(breadth(join(parse(process.cwd()).root, "tools", "python3") + " *"), /执行任意代码/);
