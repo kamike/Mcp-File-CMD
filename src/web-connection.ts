@@ -16,7 +16,7 @@ export const webOrigins = new Set([
   ...(process.env.LIBRECHAT_WEB_ORIGINS ?? "").split(",").map(site => site.trim()).filter(Boolean),
 ]);
 
-export async function startWebConnection(version: string, files: Filesystem, approve: (origin: string) => Promise<boolean>,
+export async function startWebConnection(version: string, files: Filesystem,
   commands: (origin: string) => CommandContext, port = 17329, approval?: ApprovalRoute) {
   const validateHost = localhostHostValidation();
   function handler(origin: string) {
@@ -25,12 +25,14 @@ export async function startWebConnection(version: string, files: Filesystem, app
       server.setRequestHandler("tools/list", async () => ({ tools: [...await files.listTools(), ...commandTools(commands(origin))] }));
       server.setRequestHandler("tools/call", async ({ params }) => {
         try {
-          const query = ["list_desktop_grants", "list_command_rules", "check_command_rule"].includes(params.name);
-          if (query && !commands(origin).grants.directOrigins?.includes(origin)) {
-            return { isError: true, content: [{ type: "text", text: "SITE_ACCESS_REQUIRED" }] };
+          const context = commands(origin);
+          if (!context.grants.directOrigins?.includes(origin)) {
+            // The settings probe expects a code; the chat bridge recognizes a pre-execution denial.
+            const query = ["list_desktop_grants", "list_command_rules", "check_command_rule"].includes(params.name);
+            const text = query ? "SITE_ACCESS_REQUIRED" : "用户未允许此站点调用本机工具。";
+            return { isError: true, content: [{ type: "text", text }] };
           }
-          if (!query && !await approve(origin)) throw new Error("用户未允许此站点调用本机工具。");
-          return await (callCommandTool(params.name, params.arguments ?? {}, commands(origin)) ?? files.callTool(params.name, params.arguments ?? {}));
+          return await (callCommandTool(params.name, params.arguments ?? {}, context) ?? files.callTool(params.name, params.arguments ?? {}));
         } catch (error) {
           return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] };
         }

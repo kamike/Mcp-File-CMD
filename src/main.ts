@@ -21,24 +21,6 @@ const review = new AccessReview(() => [app.getPath("userData"), app.getPath("app
 const temporaryHours = Math.round(temporaryGrant / 3_600_000);
 let activeWeb: Awaited<ReturnType<typeof startWebConnection>> | undefined;
 let webError = "";
-const sitePermissions = new Map<string, Promise<boolean>>();
-function approveSite(origin: string): Promise<boolean> {
-  if (quitting) return Promise.resolve(false);
-  if (grants.directOrigins?.includes(origin)) return Promise.resolve(true);
-  let decision = sitePermissions.get(origin);
-  if (!decision) {
-    decision = dialog.showMessageBox(foregroundWindow(), {
-      type: "question", buttons: ["拒绝", "允许"], defaultId: 0, cancelId: 0, signal: shutdown.signal,
-      title: "允许使用本机 MCP？",
-      message: origin + " 希望在聊天中访问本机 MCP 工具。",
-      detail: "允许后，该站点在本次桌面应用运行期间可以访问已授权的文件和命令规则。执行命令需要逐次确认。开启规则申请后，每条申请仍需单独确认。",
-    }).then(({ response }) => response === 1);
-    sitePermissions.set(origin, decision);
-    void decision.then(allowed => { if (!allowed) sitePermissions.delete(origin); },
-      () => sitePermissions.delete(origin));
-  }
-  return decision;
-}
 function foregroundWindow(): BrowserWindow {
   if (!window) createWindow();
   const parent = window!;
@@ -69,12 +51,13 @@ async function requestAccess(client: string, request: AccessRequest): Promise<Re
   pendingRequest = pending;
   try {
     const signal = AbortSignal.any([pending.signal, shutdown.signal, AbortSignal.timeout(40_000)]);
+    const whitelist = target.kind === "command" && target.list === "allow";
     const result = await dialog.showMessageBox(foregroundWindow(), {
       type: "question", title: prompt.title, message: prompt.message,
-      detail: [...prompt.detail, "默认只授权 " + temporaryHours + " 小时，退出桌面应用后失效。"].join("\n\n"),
-      buttons: prompt.chooseDirectory ? ["拒绝", "改选目录…", "允许"] : ["拒绝", "允许"],
+      detail: (whitelist ? prompt.detail : [...prompt.detail, "默认只授权 " + temporaryHours + " 小时，退出桌面应用后失效。"]).join("\n\n"),
+      buttons: prompt.chooseDirectory ? ["拒绝", "改选目录…", "允许"] : ["拒绝", whitelist ? "永久加入白名单" : "允许"],
       defaultId: 0, cancelId: 0, signal,
-      checkboxLabel: "始终保留此授权", checkboxChecked: false,
+      ...(!whitelist && { checkboxLabel: "始终保留此授权", checkboxChecked: false }),
     });
     const refusal = { status: "denied" as const, message: "用户已拒绝此申请，请改由用户在桌面手动授权。" };
     if (signal.aborted) return { status: "denied", message: "申请已超时，请让用户在桌面处理后重试。" };
@@ -85,7 +68,7 @@ async function requestAccess(client: string, request: AccessRequest): Promise<Re
       if (!chosen) return review.record(client, refusal, request, target);
       target = { ...target, path: await review.vetDirectory(chosen) };
     }
-    const permanent = result.checkboxChecked;
+    const permanent = whitelist || result.checkboxChecked;
     return await serialize(async () => {
       if (quitting || signal.aborted || !grants.ruleRequests) throw new Error("申请已失效，请让用户在桌面重新处理。");
       await update(review.apply(grants, target, permanent));
@@ -98,23 +81,12 @@ async function requestAccess(client: string, request: AccessRequest): Promise<Re
   }
 }
 
-const runner = new CommandRunner(() => grants, async command => {
-  if (quitting) return false;
-  if (grants.directOrigins?.includes(command.origin)) return true;
-  const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(35_000)]);
-  const result = await dialog.showMessageBox(foregroundWindow(), {
-    type: "question", title: "本机命令执行", message: "允许本次执行 " + command.program + "？",
-    detail: ["请求来源：" + command.origin, "工作目录：" + command.cwd, "程序路径：" + command.executable,
-      "参数：" + JSON.stringify(command.args), "程序将使用当前系统用户的权限运行。"].join("\n\n"),
-    buttons: ["拒绝", "运行一次"], defaultId: 0, cancelId: 0, signal,
-  });
-  return !quitting && !signal.aborted && result.response === 1;
-});
+const runner = new CommandRunner(() => grants);
 
 async function listen(): Promise<void> {
   if (quitting) return;
   try {
-    activeWeb = await startWebConnection(app.getVersion(), filesystem, approveSite, origin => ({
+    activeWeb = await startWebConnection(app.getVersion(), filesystem, origin => ({
       grants, execution: { runner, origin }, request: request => requestAccess(origin, request),
     }), 17329, approvalRoute(approvalToken, ({ client, request }) => requestAccess(client, request)));
     // A stdio server started by another client finds the route through this file.
@@ -247,7 +219,6 @@ function installHandlers(): void {
     const directOrigins = new Set(grants.directOrigins);
     if (enabled) directOrigins.add(origin);
     else directOrigins.delete(origin);
-    sitePermissions.delete(origin);
     return update({ ...grants, directOrigins: [...directOrigins] });
   });
   handle("grants:set-rule-requests", async (enabled: boolean) => {

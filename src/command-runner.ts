@@ -4,10 +4,9 @@ import { constants } from "node:fs";
 import { access, realpath, stat } from "node:fs/promises";
 import { basename, delimiter, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { Grants } from "./filesystem-status";
-import { commandDecision } from "./grants";
+import { commandDecision, live } from "./grants";
 
 interface Invocation { program: string; args: string[]; cwd: string }
-export interface CommandApproval extends Invocation { executable: string; origin: string }
 interface Target { file: string; prefix: string[] }
 type Outcome = { state: "finished"; exitCode: number | null; stdout: string; stderr: string; error?: string };
 interface Job { origin: string; done: Promise<Outcome>; outcome?: Outcome; completedAt?: number; stop: () => void }
@@ -19,7 +18,7 @@ function invocation(input: Record<string, unknown>): Invocation {
   if (!safe(program, 1024) || !program || (!isAbsolute(program) && (basename(program) !== program || program === "." || program === ".."))
     || !Array.isArray(args) || args.length > 128 || !args.every(arg => safe(arg, 8192))
     || !safe(cwd, 4096) || !isAbsolute(cwd)) throw new Error("请提供程序名、独立参数数组和绝对工作目录。");
-  if (JSON.stringify(input).length > 12_000) throw new Error("命令过长，无法在桌面完整审阅。");
+  if (JSON.stringify(input).length > 12_000) throw new Error("命令过长。");
   return { program, args, cwd };
 }
 
@@ -64,7 +63,7 @@ async function authorized(grants: Grants, command: Invocation, target: Target) {
   if (legacy) return;
   for (const dir of grants.directories) {
     const part = relative(dir.path, cwd);
-    if (dir.read && dir.write && part !== ".." && !part.startsWith(".." + sep) && !isAbsolute(part)
+    if (live(dir) && dir.read && dir.write && part !== ".." && !part.startsWith(".." + sep) && !isAbsolute(part)
       && (await realpath(dir.path).catch(() => undefined)) === dir.path) return;
   }
   throw new Error("命令工作目录需要在桌面授权读写。");
@@ -72,23 +71,23 @@ async function authorized(grants: Grants, command: Invocation, target: Target) {
 
 export class CommandRunner {
   private jobs = new Map<string, Job>();
-  private confirming = false;
+  private starting = false;
   private stopped = false;
 
-  constructor(private grants: () => Grants, private confirm: (command: CommandApproval) => Promise<boolean>) {}
+  constructor(private grants: () => Grants) {}
 
   async run(origin: string, input: Record<string, unknown>) {
     for (const [id, job] of this.jobs) {
       if (job.completedAt && Date.now() - job.completedAt > 600_000) this.jobs.delete(id);
     }
-    if (this.confirming || [...this.jobs.values()].some(job => !job.outcome)) throw new Error("请等待当前命令完成。");
-    this.confirming = true;
+    if (this.starting || [...this.jobs.values()].some(job => !job.outcome)) throw new Error("请等待当前命令完成。");
+    this.starting = true;
     try {
       const command = invocation(input);
+      const grants = this.grants();
       const target = await resolveProgram(command.program);
-      await authorized(this.grants(), command, target);
-      if (!await this.confirm({ ...command, executable: target.file, origin })) throw new Error("用户已拒绝执行或确认已超时。");
-      await authorized(this.grants(), command, target);
+      await authorized(grants, command, target);
+      if (grants !== this.grants()) throw new Error("命令授权已变更，请重新检查规则。");
       if (this.stopped) throw new Error("桌面应用正在关闭。");
       const id = randomUUID();
       if (this.jobs.size >= 16) this.jobs.delete(this.jobs.keys().next().value!);
@@ -106,7 +105,7 @@ export class CommandRunner {
       void done.then(outcome => { job.outcome = outcome; job.completedAt = Date.now(); });
       return this.result(origin, id);
     } finally {
-      this.confirming = false;
+      this.starting = false;
     }
   }
 

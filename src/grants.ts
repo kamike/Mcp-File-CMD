@@ -127,6 +127,7 @@ export function programName(value: string): string {
 export function commandDecision(rules: CommandRule[], program: string, args: string[], cwd: string): "allow" | "deny" | "unmatched" {
   let allowed = false;
   for (const rule of rules) {
+    if (!live(rule)) continue;
     if ("pattern" in rule) {
       const tokens = rule.pattern.split(" ");
       const wildcard = tokens.at(-1) === "*";

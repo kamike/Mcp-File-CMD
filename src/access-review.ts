@@ -1,7 +1,7 @@
 import { realpath, stat } from "node:fs/promises";
 import { basename, isAbsolute, parse, relative, sep } from "node:path";
 import type { AccessRequest, DirectoryGrant, Grants, RequestOutcome, RequestStatus } from "./filesystem-status";
-import { addCommandRule, addDirectoryGrant, normalizePattern, programName } from "./grants";
+import { addCommandRule, addDirectoryGrant, live, normalizePattern, programName } from "./grants";
 
 /** Approvals the user did not mark permanent last this long, and are dropped when the app exits. */
 export const temporaryGrant = 2 * 60 * 60 * 1000;
@@ -77,7 +77,9 @@ export function covers(root: string, path: string): boolean {
 /** True when existing grants already cover the request, so the user needs no prompt. */
 export function satisfied(grants: Grants, request: AccessRequest): boolean {
   if (request.kind === "command") {
-    return grants.commands.some(rule => rule.list === request.list && "pattern" in rule && rule.pattern === request.pattern);
+    return grants.commands.some(rule => rule.list === request.list && "pattern" in rule && live(rule) &&
+      (rule.pattern === request.pattern || (rule.pattern.endsWith(" *") &&
+        (request.pattern === rule.pattern.slice(0, -2) || request.pattern.startsWith(rule.pattern.slice(0, -1))))));
   }
   return grants.directories.some(dir => covers(dir.path, request.path)
     && (!request.read || dir.read) && (!request.write || dir.write));
@@ -109,7 +111,7 @@ export function describe(client: string, request: AccessRequest): Prompt {
       title: "命令规则申请",
       message: "是否将 " + request.pattern + " 加入" + list + "？",
       detail: ["申请来源：" + client, "命令模式：" + request.pattern, reason, ...(warning ? [warning] : []),
-        "只有你确认后才会保存。加入白名单后，每次执行命令仍需单独确认。"],
+        request.list === "allow" ? "永久保存后，已授权站点可直接执行匹配的命令。黑名单优先。" : "黑名单优先于白名单。"],
       chooseDirectory: false,
     };
   }
@@ -158,6 +160,9 @@ export class AccessReview {
   /** Decide whether the user has to be asked at all. Throws for requests nobody should see. */
   async prepare(client: string, request: AccessRequest, grants: Grants): Promise<Verdict> {
     const settled = (status: RequestStatus, message: string): Verdict => ({ kind: "settled", outcome: { status, message } });
+    if (request.kind === "command" && request.list === "allow" && satisfied(grants, { ...request, list: "deny" })) {
+      return settled("denied", "命中命令黑名单。");
+    }
     if (satisfied(grants, request)) return settled("approved", "权限已存在，可直接使用：" + summary(request));
     const target: AccessRequest = request.kind === "directory"
       ? { ...request, path: await this.vetDirectory(request.path) }

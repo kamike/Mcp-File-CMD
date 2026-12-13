@@ -6,34 +6,28 @@ const { join, basename } = require("node:path");
 const { CommandRunner } = require("../dist/command-runner");
 const { addCommandRule } = require("../dist/grants");
 
-test("desktop runs reviewed argv, enforces latest grants, and returns short and long results", async t => {
+test("desktop runs allowlisted argv without prompting, enforces latest grants, and returns short and long results", async t => {
   const cwd = await realpath(await mkdtemp(join(tmpdir(), "command-qa-")));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const program = process.execPath;
   const allow = addCommandRule([], "allow", program + " *");
   const grants = { commands: allow, directories: [{ path: cwd, read: true, write: true }], ruleRequests: false };
-  let confirm = () => true;
-  let prompts = 0;
-  const runner = new CommandRunner(() => grants, async command => {
-    prompts++; assert.equal(command.origin, "site"); return confirm();
-  });
+  const runner = new CommandRunner(() => grants);
   t.after(() => runner.stop());
   const run = (...args) => runner.run("site", { program, args, cwd });
   grants.commands = addCommandRule(allow, "deny", basename(program) + " --version");
   await assert.rejects(run("--version"), /黑名单/);
-  assert.equal(prompts, 0);
   grants.commands = [];
   await assert.rejects(run("--version"), /白名单/);
   grants.commands = allow;
   grants.directories[0].write = false;
   await assert.rejects(run("--version"), /工作目录/);
   grants.directories[0].write = true;
-  confirm = () => false;
-  await assert.rejects(run("--version"), /拒绝/);
-  confirm = () => { grants.commands = []; return true; };
+  grants.commands = addCommandRule([], "allow", program + " *", Date.now() - 1);
   await assert.rejects(run("--version"), /白名单/);
   grants.commands = allow;
-  confirm = () => true;
+  const changed = new CommandRunner(() => ({ ...grants }));
+  await assert.rejects(changed.run("site", { program, args: ["--version"], cwd }), /授权已变更/);
   const result = await run("--version");
   assert.equal(result.exitCode, 0);
   assert.equal(result.stdout.trim(), process.version);

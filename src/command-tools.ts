@@ -32,7 +32,7 @@ const reason = {
 };
 const requestTool: Tool = {
   name: "request_command_rule",
-  description: "向桌面用户申请添加一条命令规则。仅在当前任务确需缺失的权限或用户要求禁用命令时申请。优先用最具体的模式；仅末尾独立的 * 匹配任意后续参数。写明具体任务、为什么需要此范围；被拒绝后停止申请。只有用户在桌面确认后才会保存，默认仅临时生效。",
+  description: "向桌面用户申请添加一条命令规则。仅在当前任务确需缺失的权限或用户要求禁用命令时申请。优先用最具体的模式；仅末尾独立的 * 匹配任意后续参数。写明具体任务、为什么需要此范围；被拒绝后停止申请。只有用户在桌面确认后才会保存。白名单确认后永久生效，已有授权无需重复申请。",
   inputSchema: { type: "object", required: ["list", "pattern", "reason"], additionalProperties: false, properties: {
     list: { type: "string", enum: ["allow", "deny"], description: "allow 白名单，deny 黑名单" },
     pattern: { type: "string", maxLength: 256, description: "如 npm install *" },
@@ -51,7 +51,7 @@ const requestDirectory: Tool = {
 };
 const execute: Tool = {
   name: "run_command",
-  description: "在用户电脑上执行当前任务需要的一条已授权命令。先用 check_command_rule 核对；黑名单优先，缺少白名单时按需申请。已设为直接访问的站点可执行已有白名单命令。cwd 是已授权读写目录的绝对路径；各参数逐项传入。返回 stdout、stderr 和 exitCode，若返回 running，请用 read_command_result 查询。",
+  description: "在用户电脑上执行当前任务需要的一条已授权命令。先用 check_command_rule 核对；黑名单优先。白名单命令直接执行，不会弹窗。未匹配时不执行，只有需要永久新增白名单时才调用 request_command_rule。cwd 是已授权读写目录的绝对路径；各参数逐项传入。返回 stdout、stderr 和 exitCode，若返回 running，请用 read_command_result 查询。",
   inputSchema: { ...check.inputSchema, required: ["program", "args", "cwd"] },
 };
 const output: Tool = {
@@ -96,6 +96,9 @@ export function callCommandTool(name: string, args: Record<string, unknown>, con
       if (!ruleRequests || !context.request) throw new Error("桌面端已关闭权限申请，请由用户在桌面手动授权。");
       // The desktop validates every field again; this copy only gives the model immediate feedback.
       const request = parseRequest({ ...args, kind: name === "request_command_rule" ? "command" : "directory" });
+      if (request.kind === "command" && request.list === "allow" && satisfied(context.grants, { ...request, list: "deny" })) {
+        return text("命中命令黑名单。");
+      }
       if (satisfied(context.grants, request)) return text("权限已存在，可直接使用：" + summary(request));
       return context.request(request).then(outcome => text(outcome.message));
     }
