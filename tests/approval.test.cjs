@@ -20,7 +20,7 @@ async function desktop(t) {
     if (envelope.request.kind === "directory") throw new Error("该目录包含应用自身的配置。");
     return { status: "approved", message: "已临时授权 2 小时：白名单 " + envelope.request.pattern };
   });
-  const connection = await startWebConnection("1", files, async () => false, () => ({ grants }), 0, route);
+  const connection = await startWebConnection("1", files, () => ({ grants }), 0, route);
   t.after(() => connection.stop());
   return { asked, connection, url: "http://127.0.0.1:" + connection.port + approvalPath };
 }

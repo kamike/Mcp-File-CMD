@@ -46,6 +46,7 @@ test("text from the model cannot forge extra lines in the desktop dialog", () =>
   assert.equal(label("x".repeat(200)).length, 80);
   const command = prompt("librechat", commandRequest);
   assert.equal(command.chooseDirectory, false);
+  assert.match(command.detail.join(""), /永久保存.*直接执行/);
   assert.match(command.message, /npm install \*/);
   assert.equal(command.detail[0], "申请来源：librechat");
   assert.ok(command.detail.some(line => line.includes(reason) && line.includes("不可信")));
@@ -80,8 +81,8 @@ test("existing grants answer a request without prompting the user", () => {
   };
   assert.equal(satisfied(grants, { kind: "command", list: "allow", pattern: "git *", reason }), true);
   assert.equal(satisfied(grants, { kind: "command", list: "deny", pattern: "git *", reason }), false);
-  // Patterns are compared as written: a narrower rule is still a new rule for the user to see.
-  assert.equal(satisfied(grants, { kind: "command", list: "allow", pattern: "git status", reason }), false);
+  // A wildcard already covers narrower requests.
+  assert.equal(satisfied(grants, { kind: "command", list: "allow", pattern: "git status", reason }), true);
   const directory = (path, read, write) => satisfied(grants, { kind: "directory", path, read, write, reason });
   assert.equal(directory(join(root, "sub"), true, false), true);
   assert.equal(directory(root, true, true), false);
