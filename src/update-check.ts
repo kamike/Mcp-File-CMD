@@ -1,7 +1,10 @@
+import type { Net } from "electron";
+
 /** Looks up the newest published release so the user can decide whether to update. */
 export const repository = "kamike/Mcp-File-CMD";
-export const releasesPage = `https://github.com/${repository}/releases`;
-export const latestReleaseApi = `https://api.github.com/repos/${repository}/releases/latest`;
+/** GitHub redirects this page to the newest release: it answers the check and is the download link. */
+export const latestReleasePage = `https://github.com/${repository}/releases/latest`;
+const tagPage = `https://github.com/${repository}/releases/tag/`;
 
 export interface UpdateCheck {
   /** The running version, always rendered as vX.Y.Z. */
@@ -10,19 +13,11 @@ export interface UpdateCheck {
   latest: string;
   /** True only when the published release is strictly newer than the running one. */
   newer: boolean;
-  /** Release notes as published on GitHub, plain text. */
+  /** Release notes as plain text, empty when they could not be loaded. */
   notes: string;
-  /** The page the update button opens. */
-  url: string;
 }
 
-export interface ReleaseResponse {
-  ok: boolean;
-  status: number;
-  json(): Promise<unknown>;
-}
-
-export type ReleaseFetch = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<ReleaseResponse>;
+export type UpdateNet = Pick<Net, "request" | "fetch">;
 
 export function displayVersion(value: string): string {
   return "v" + value.trim().replace(/^v/i, "");
@@ -44,35 +39,60 @@ export function isNewer(latest: string, current: string): boolean {
   return false;
 }
 
-/** The release body is shown in a dialog, so it is trimmed and kept as plain text. */
-function releaseNotes(value: unknown): string {
-  if (typeof value !== "string") return "";
-  return value.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000);
+/**
+ * Read the newest tag from the redirect of the latest-release page. api.github.com allows only
+ * 60 anonymous requests per hour and IP address, which users behind a shared proxy run out of
+ * (403); the web page has no such quota. net.fetch hides redirect targets, hence net.request.
+ */
+function latestTag(net: UpdateNet): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const request = net.request({
+      method: "HEAD", url: latestReleasePage, redirect: "manual", headers: { "user-agent": "Mcp-File-CMD" },
+    });
+    const timer = setTimeout(() => {
+      reject(new Error("GitHub timed out"));
+      request.abort();
+    }, 10_000);
+    request.on("redirect", (_status, _method, target) => {
+      clearTimeout(timer);
+      const tag = target.startsWith(tagPage) ? target.slice(tagPage.length) : "";
+      if (/^v?\d+(\.\d+)*$/.test(tag)) resolve(tag);
+      else reject(new Error("No published release found"));
+    });
+    request.on("response", response => {
+      clearTimeout(timer);
+      reject(new Error("GitHub HTTP " + response.statusCode));
+      request.abort();
+    });
+    // A redirect that is not followed also ends here, after the promise has settled.
+    request.on("error", error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    request.end();
+  });
 }
 
-export async function fetchLatestRelease(current: string, request: ReleaseFetch): Promise<UpdateCheck> {
-  let response: ReleaseResponse;
+/** The release workflow publishes this file as the release notes. They are optional here. */
+async function releaseNotes(tag: string, net: UpdateNet): Promise<string> {
   try {
-    response = await request(latestReleaseApi, {
-      headers: { accept: "application/vnd.github+json", "user-agent": "Mcp-File-CMD" },
-      signal: AbortSignal.timeout(12_000),
-    });
+    const response = await net.fetch(
+      `https://raw.githubusercontent.com/${repository}/${tag}/.github/release-notes/${tag}.md`,
+      { signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) return "";
+    return (await response.text()).replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000);
   } catch {
-    throw new Error("无法连接 GitHub，请检查网络后重试。");
+    return "";
   }
-  if (response.status === 404) throw new Error("GitHub 上还没有发布版本。");
-  if (!response.ok) throw new Error("GitHub 返回 " + response.status + "，请稍后重试。");
-  const release = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
-  const tag = typeof release?.tag_name === "string" ? release.tag_name.trim() : "";
-  if (!/^v?\d+(\.\d+)*$/.test(tag)) throw new Error("GitHub 未返回可识别的版本号。");
-  // Only a release page of this repository may ever reach the browser.
-  const page = release?.html_url;
-  const url = typeof page === "string" && page.startsWith(releasesPage + "/") ? page : releasesPage;
+}
+
+export async function fetchLatestRelease(current: string, net: UpdateNet): Promise<UpdateCheck> {
+  const tag = await latestTag(net);
+  const newer = isNewer(tag, current);
   return {
     current: displayVersion(current),
     latest: displayVersion(tag),
-    newer: isNewer(tag, current),
-    notes: releaseNotes(release?.body),
-    url,
+    newer,
+    notes: newer ? await releaseNotes(tag, net) : "",
   };
 }

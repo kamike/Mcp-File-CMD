@@ -4,7 +4,7 @@
 
 **让浏览器里的 AI 聊天，安全地读写你授权的本机文件、执行你允许的命令**
 
-[![version](https://img.shields.io/badge/version-0.6.0-blue?style=flat-square)](https://github.com/kamike/Mcp-File-CMD/releases/latest)
+[![version](https://img.shields.io/github/v/release/kamike/Mcp-File-CMD?style=flat-square&label=version&color=blue)](https://github.com/kamike/Mcp-File-CMD/releases/latest)
 [![node](https://img.shields.io/badge/Node.js-%E2%89%A524-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](.nvmrc)
 [![electron](https://img.shields.io/badge/Electron-42-47848F?style=flat-square&logo=electron&logoColor=white)](package.json)
 [![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square)](https://github.com/kamike/Mcp-File-CMD/releases/latest)
@@ -62,7 +62,7 @@
 ### 其他功能
 
 - 🌐 **中英文切换**：侧栏「🌐 English / 中文」，选择会保存；首次启动跟随系统语言。
-- 🔄 **检查更新**：点击窗口底部的版本号，有新版本时弹窗显示更新日志，「更新」会在浏览器打开下载页。**不会自动检查或下载**。
+- 🔄 **检查更新**：点击窗口底部的版本号，有新版本时弹窗显示更新日志，并可前往 GitHub 下载页。**不会自动检查或下载**。
 - 🪟 **Windows 后台运行**：关闭窗口后服务继续运行，可从托盘图标或开始菜单重新打开。点击「退出软件」或右键托盘「退出 Mcp-File-CMD」彻底退出。
 
 ---

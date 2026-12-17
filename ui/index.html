@@ -57,6 +57,7 @@
     <div class="app-status">
       <button id="version" type="button" title="点击检查更新" disabled>版本读取中</button>
       <span id="update-note" role="status"></span>
+      <button id="open-release" type="button" hidden></button>
       <span id="status" role="status"></span>
     </div>
   </main>
@@ -115,8 +116,8 @@
     <p id="update-summary"></p>
     <h3 data-i18n="update.notes">更新日志</h3>
     <div id="update-notes"></div>
-    <p class="update-hint" data-i18n="update.hint">点击「更新」会在浏览器打开 GitHub 下载页面，请选择对应系统的安装包。</p>
-    <footer><button type="button" id="update-later" data-i18n="update.later">稍后再说</button><button type="button" class="primary" id="update-now" data-i18n="update.now">更新</button></footer>
+    <p class="update-hint" data-i18n="update.hint">将在浏览器打开 GitHub 发布页，下载对应系统的安装包并运行即可。</p>
+    <footer><button type="button" id="update-later" data-i18n="update.later">稍后再说</button><button type="button" class="primary" id="update-now" data-i18n="update.now">前往 GitHub 下载</button></footer>
   </dialog>
 </body>
 </html>

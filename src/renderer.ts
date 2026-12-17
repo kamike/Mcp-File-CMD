@@ -92,15 +92,16 @@ const zhText = {
   "rule.help": "末尾的 * 匹配任意数量的参数。例如 git * 匹配 Git 的所有子命令。黑名单优先。",
   "update.title": "发现新版本",
   "update.notes": "更新日志",
-  "update.hint": "点击「更新」会在浏览器打开 GitHub 下载页面，请选择对应系统的安装包。",
+  "update.hint": "将在浏览器打开 GitHub 发布页，下载对应系统的安装包并运行即可。",
   "update.later": "稍后再说",
-  "update.now": "更新",
-  "update.noNotes": "本次更新没有提供说明。",
+  "update.now": "前往 GitHub 下载",
+  "update.view": "在 GitHub 查看最新版本",
+  "update.noNotes": "更新说明请在 GitHub 发布页查看。",
   "update.summary": "当前版本 {current}，最新版本 {latest}。",
   "update.checking": "正在检查更新…",
   "update.found": "发现新版本 {latest}",
   "update.latest": "已是最新版本 {current}",
-  "update.failed": "检查更新失败：{error}",
+  "update.failed": "暂时无法检查更新",
   "update.openFailed": "打开下载页面失败：{error}",
 };
 type TextKey = keyof typeof zhText;
@@ -113,7 +114,7 @@ const enText: Record<TextKey, string> = {
   "module.commands": "Command MCP",
   "language.title": "Switch interface language",
   "language.switch": "中文",
-  "files.description": "Add a local folder and grant read or write access, and AI can work with it through MCP. Grants marked “Temporary” end when they expire or when you quit the app.",
+  "files.description": "Grant read or write access to local folders so AI can use them through MCP. “Temporary” grants end when they expire or you quit the app.",
   "files.add": "Add folder",
   "files.listTitle": "Authorized folders",
   "files.empty": "No folders authorized yet",
@@ -160,25 +161,25 @@ const enText: Record<TextKey, string> = {
   "guide.web": "LibreChat web (local HTTP)",
   "guide.other": "Other local stdio client",
   "guide.directLegend": "Let these sites use authorized folders and allowed commands directly",
-  "guide.directNote": "When checked, the site can read and write files within the current folder permissions and run matching commands as the current OS user. New command rules still need your confirmation.",
+  "guide.directNote": "Checked sites can read and write files within your folder permissions and run allowed commands as the current OS user. New command rules still need your approval.",
   "guide.copyUrl": "Copy link",
   "guide.copyUrlFailed": "Select the address and copy it manually.",
   "guide.step1": "1. Authorize folders",
   "guide.step1Text": "Choose folders under “File MCP → Add folder” and tick read or write access.",
   "guide.step2": "2. Configure a local stdio client",
-  "guide.step2Text": "The client starts the service with a command, so you can close the desktop app once it is configured.",
-  "guide.mergeBefore": "If other services are already configured, merge only the ",
-  "guide.mergeAfter": " entry. Paths are generated for this machine; copy again after moving the project.",
+  "guide.step2Text": "The client starts the service itself, so you can close the desktop app once configured.",
+  "guide.mergeBefore": "If you already have other servers, merge only the ",
+  "guide.mergeAfter": " entry. Paths are specific to this computer; copy again after moving the project.",
   "guide.configLabel": "Client configuration",
   "guide.copyConfig": "Copy configuration",
   "guide.copyConfigFailed": "Select the configuration above and copy it manually.",
   "guide.noConfig": "Load the local settings in the toolbox first.",
   "guide.step3": "3. Verify the connection",
-  "guide.step3Text": "After saving, restart the client or the MCP service. Once a folder has read access, ask the assistant to “use mcp-file-cmd to list the allowed directories”, check the result, then ask it to list the files inside.",
+  "guide.step3Text": "Save, then restart the client or the MCP service. With read access granted, ask the assistant to “use mcp-file-cmd to list the allowed directories”, check the result, then have it list the files inside.",
   "guide.troubleTitle": "Connection failed or no tools listed?",
-  "guide.troubleStart": "If it fails to start, check that command, args and env are complete and that the client runs on the same computer as the toolbox. For LibreChat web, choose “LibreChat web (local HTTP)” above.",
-  "guide.troubleEmpty": "If the list is empty or an operation is refused, check the folder's read and write access. Changes apply on the next call; reconnect if the client caches its tool list.",
-  "guide.cmdNote": " shows the current lists and checks whether a command matches. Once requests are enabled in Command MCP, web and stdio clients can request command rules or folder access, which you approve one by one on the desktop. Keep the desktop app running for stdio requests.",
+  "guide.troubleStart": "If it fails to start, check that command, args and env are complete and that the client runs on this computer. For LibreChat web, choose “LibreChat web (local HTTP)” above.",
+  "guide.troubleEmpty": "If no tools appear or an action is refused, check the folder's read and write access. Changes apply on the next call; reconnect if the client caches its tool list.",
+  "guide.cmdNote": " shows the current lists and checks whether a command matches. With requests enabled there, web and stdio clients can ask for command rules or folder access, and you approve each one on the desktop. Keep the desktop app running for stdio requests.",
   "guide.claude": "In Claude Desktop settings, open “Developer → Edit Config” and merge the configuration into claude_desktop_config.json.",
   "guide.cursor": "Add a custom server in Cursor's MCP settings. A project configuration can go in .cursor/mcp.json inside the project.",
   "guide.vscode": "Open or create .vscode/mcp.json in the project, add the server under servers, then start it from the MCP server list.",
@@ -189,15 +190,16 @@ const enText: Record<TextKey, string> = {
   "rule.help": "A trailing * matches any number of arguments. For example, git * matches every Git subcommand. Deny rules take precedence.",
   "update.title": "New version available",
   "update.notes": "Release notes",
-  "update.hint": "“Update” opens the GitHub download page in your browser. Pick the installer for your system.",
+  "update.hint": "The GitHub release page opens in your browser. Download and run the installer for your system.",
   "update.later": "Later",
-  "update.now": "Update",
-  "update.noNotes": "This release has no notes.",
-  "update.summary": "Current version {current}, latest version {latest}.",
+  "update.now": "Download from GitHub",
+  "update.view": "View the latest release on GitHub",
+  "update.noNotes": "See the GitHub release page for what's new.",
+  "update.summary": "You have {current}. The latest version is {latest}.",
   "update.checking": "Checking for updates…",
   "update.found": "New version {latest} available",
   "update.latest": "Up to date ({current})",
-  "update.failed": "Update check failed: {error}",
+  "update.failed": "Couldn't check for updates",
   "update.openFailed": "Could not open the download page: {error}",
 };
 
@@ -220,6 +222,7 @@ function applyLanguage(next: UiLanguage) {
   document.querySelectorAll<HTMLElement>("[data-i18n-aria]").forEach(node => node.setAttribute("aria-label", t(node.dataset.i18nAria as TextKey)));
   document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach(node => { node.title = t(node.dataset.i18nTitle as TextKey); });
   element("#language-label").textContent = t("language.switch");
+  renderUpdateStatus();
 }
 
 const element = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -535,6 +538,36 @@ element<HTMLFormElement>("#rule-form").onsubmit = event => {
 const updateDialog = element<HTMLDialogElement>("#update");
 const updateNote = element("#update-note");
 
+// The result of the last check, kept so it can follow a language switch. The link leads to the
+// download page, also when the check failed: the user can always look for themselves.
+interface UpdateStatus {
+  text: TextKey;
+  values?: Record<string, string>;
+  state?: "update" | "error";
+  detail?: string;
+  link?: TextKey;
+}
+let updateStatus: UpdateStatus | undefined;
+
+function renderUpdateStatus() {
+  updateNote.textContent = updateStatus ? t(updateStatus.text, updateStatus.values) : "";
+  updateNote.title = updateStatus?.detail ?? "";
+  updateNote.dataset.state = updateStatus?.state ?? "";
+  const link = updateStatus?.link;
+  button("#open-release").hidden = !link;
+  button("#open-release").textContent = link ? t(link) : "";
+}
+
+function setUpdateStatus(next: UpdateStatus) {
+  updateStatus = next;
+  renderUpdateStatus();
+}
+
+function openRelease() {
+  void window.desktop.openRelease().catch(error =>
+    setUpdateStatus({ text: "update.openFailed", values: { error: message(error) }, state: "error", link: "update.view" }));
+}
+
 function renderNotes(notes: string) {
   const lines = notes.split("\n").map(line => line.trim()).filter(Boolean);
   element("#update-notes").replaceChildren(...(lines.length ? lines : [t("update.noNotes")]).map(line => {
@@ -551,29 +584,24 @@ function showUpdate(info: UpdateInfo) {
 }
 
 button("#version").onclick = () => void perform(async () => {
-  updateNote.removeAttribute("data-state");
-  updateNote.textContent = t("update.checking");
+  setUpdateStatus({ text: "update.checking" });
   try {
     const info = await window.desktop.checkUpdate();
     if (info.newer) {
-      updateNote.textContent = t("update.found", { latest: info.latest });
-      updateNote.dataset.state = "update";
+      setUpdateStatus({ text: "update.found", values: { latest: info.latest }, state: "update", link: "update.now" });
       showUpdate(info);
     } else {
-      updateNote.textContent = t("update.latest", { current: info.current });
+      setUpdateStatus({ text: "update.latest", values: { current: info.current } });
     }
   } catch (error) {
-    updateNote.textContent = t("update.failed", { error: message(error) });
-    updateNote.dataset.state = "error";
+    setUpdateStatus({ text: "update.failed", state: "error", detail: message(error), link: "update.view" });
   }
 });
+button("#open-release").onclick = openRelease;
 button("#close-update").onclick = button("#update-later").onclick = () => updateDialog.close();
 button("#update-now").onclick = () => {
   updateDialog.close();
-  void window.desktop.openRelease().catch(error => {
-    updateNote.textContent = t("update.openFailed", { error: message(error) });
-    updateNote.dataset.state = "error";
-  });
+  openRelease();
 };
 
 applyLanguage(language);

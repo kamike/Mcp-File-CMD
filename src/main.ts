@@ -11,7 +11,7 @@ import { startWebConnection, webOrigins } from "./web-connection";
 import { AccessReview, describe, summary, temporaryGrant } from "./access-review";
 import { approvalRoute, publishEndpoint, retractEndpoint } from "./approval";
 import { CommandRunner } from "./command-runner";
-import { fetchLatestRelease, releasesPage } from "./update-check";
+import { fetchLatestRelease, latestReleasePage } from "./update-check";
 
 let pendingRequest: AbortController | undefined;
 // The token only ever travels through a 0600 file next to the grants, on this machine.
@@ -109,8 +109,6 @@ async function listen(): Promise<void> {
 const filesystem = new Filesystem();
 let grants: Grants;
 let configFile: string;
-// Only a page the update check itself returned is ever opened in the browser.
-let releaseUrl = releasesPage;
 let queue: Promise<void> = Promise.resolve();
 let quitting = false;
 const shutdown = new AbortController();
@@ -179,13 +177,9 @@ function installHandlers(): void {
       return action(...args);
     });
   };
-  // The renderer never names a URL: it asks for the release the last check found.
-  direct("app:check-update", async () => {
-    const result = await fetchLatestRelease(app.getVersion(), (url, init) => net.fetch(url, init));
-    releaseUrl = result.url;
-    return result;
-  });
-  direct("app:open-release", async () => { await shell.openExternal(releaseUrl); });
+  direct("app:check-update", () => fetchLatestRelease(app.getVersion(), net));
+  // The renderer never names a URL: the download link is always the latest release page.
+  direct("app:open-release", () => shell.openExternal(latestReleasePage));
   // Serialize configuration writes and service restarts, including the initial load.
   const handle = (channel: string, action: (...args: any[]) => Promise<unknown>) => {
     ipcMain.handle(channel, (event, ...args) => {
