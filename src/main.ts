@@ -45,10 +45,11 @@ async function chooseDirectory(defaultPath: string): Promise<string | undefined>
 }
 
 // One permission request from one AI client: shown here, decided by the user, never by the model.
-async function requestAccess(client: string, request: AccessRequest): Promise<RequestOutcome> {
+async function requestAccess(client: string, request: AccessRequest, turn?: AbortSignal): Promise<RequestOutcome> {
   if (!grants.ruleRequests || quitting) throw new Error("桌面端未开启权限申请，请由用户在桌面手动授权。");
   if (pendingRequest) throw new Error("另一条权限申请正在等待确认，请稍后重试。");
   const verdict = await review.prepare(client, request, grants);
+  turn?.throwIfAborted();
   if (verdict.kind === "settled") return verdict.outcome;
   let target = verdict.request;
   const prompt = describe(client, target, language);
@@ -56,7 +57,7 @@ async function requestAccess(client: string, request: AccessRequest): Promise<Re
   const pending = new AbortController();
   pendingRequest = pending;
   try {
-    const signal = AbortSignal.any([pending.signal, shutdown.signal, AbortSignal.timeout(40_000)]);
+    const signal = AbortSignal.any([pending.signal, shutdown.signal, AbortSignal.timeout(40_000), ...(turn ? [turn] : [])]);
     const whitelist = target.kind === "command" && target.list === "allow";
     const result = await dialog.showMessageBox(foregroundWindow(), {
       type: "question", title: prompt.title, message: prompt.message,
@@ -93,7 +94,7 @@ async function listen(): Promise<void> {
   if (quitting) return;
   try {
     activeWeb = await startWebConnection(app.getVersion(), filesystem, origin => ({
-      grants, execution: { runner, origin }, request: request => requestAccess(origin, request),
+      grants, execution: { runner, origin }, request: (request, signal) => requestAccess(origin, request, signal),
     }), 17329, approvalRoute(approvalToken, ({ client, request }) => requestAccess(client, request)));
     // A stdio server started by another client finds the route through this file.
     await publishEndpoint(configFile, activeWeb.port, approvalToken);

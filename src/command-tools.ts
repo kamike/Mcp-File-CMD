@@ -8,7 +8,7 @@ import { commandDecision } from "./grants";
 export interface CommandContext {
   grants: Grants;
   execution?: { runner: CommandRunner; origin: string };
-  request?: (request: AccessRequest) => Promise<RequestOutcome>;
+  request?: (request: AccessRequest, signal?: AbortSignal) => Promise<RequestOutcome>;
 }
 
 const desktopGrants: Tool = {
@@ -68,7 +68,7 @@ export function commandTools(context: CommandContext) {
 
 function text(value: string) { return { content: [{ type: "text" as const, text: value }] }; }
 
-export function callCommandTool(name: string, args: Record<string, unknown>, context: CommandContext) {
+export function callCommandTool(name: string, args: Record<string, unknown>, context: CommandContext, signal?: AbortSignal) {
   const { commands, ruleRequests } = context.grants;
   switch (name) {
     case "list_desktop_grants":
@@ -88,7 +88,7 @@ export function callCommandTool(name: string, args: Record<string, unknown>, con
     case "read_command_result": {
       if (!context.execution) throw new Error("请通过桌面网页连接执行命令。");
       const { runner, origin } = context.execution;
-      const result = name === "run_command" ? runner.run(origin, args) : runner.result(origin, args.jobId);
+      const result = name === "run_command" ? runner.run(origin, args, signal) : runner.result(origin, args.jobId);
       return result.then(value => text(JSON.stringify(value)));
     }
     case "request_command_rule":
@@ -100,7 +100,7 @@ export function callCommandTool(name: string, args: Record<string, unknown>, con
         return text("命中命令黑名单。");
       }
       if (satisfied(context.grants, request)) return text("权限已存在，可直接使用：" + summary(request));
-      return context.request(request).then(outcome => text(outcome.message));
+      return context.request(request, signal).then(outcome => text(outcome.message));
     }
   }
 }

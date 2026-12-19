@@ -44,10 +44,10 @@ export class Filesystem {
 
   // The operation selects a root-confined session. In particular edits that
   // return a diff cannot disclose content from a write-only grant.
-  callTool(name: string, args: Record<string, unknown>) {
+  callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal) {
     const client = this.route(name);
     if (this.status.state !== "ready" || !client) throw new Error("未授权此文件操作。");
-    return client.callTool({ name, arguments: args });
+    return client.callTool({ name, arguments: args }, { signal });
   }
 
   async start(directories: DirectoryGrant[], version: string): Promise<void> {

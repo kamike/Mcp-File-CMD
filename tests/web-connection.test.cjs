@@ -147,3 +147,59 @@ test("trusted web calls only ask to add missing rules, and approved commands sur
   assert.match(await run("--version"), /未允许此站点/);
   assert.equal(prompts, 1);
 });
+
+test("turn cancellation stops a real async command, rejects late launches and spares other turns", async t => {
+  const { CommandRunner } = require("../dist/command-runner");
+  const { randomUUID } = require("node:crypto");
+  const { realpath } = require("node:fs/promises");
+  const cwd = await realpath(process.cwd());
+  const origin = "http://localhost:3080";
+  const grants = { directOrigins: [origin], directories: [{ path: cwd, read: true, write: true }],
+    commands: addCommandRule([], "allow", process.execPath + " *") };
+  const runner = new CommandRunner(() => grants);
+  t.after(() => runner.stop());
+  const server = await startWebConnection("1", {}, () => ({ grants, execution: { runner, origin } }), 0);
+  t.after(() => server.stop());
+  const endpoint = new URL("http://127.0.0.1:" + server.port + "/mcp");
+  const client = new Client({ name: "turn-test", version: "1" });
+  await client.connect(new StreamableHTTPClientTransport(endpoint, { requestInit: { headers: { origin } } }));
+  t.after(() => client.close());
+  const turn = randomUUID();
+  const call = (id, name, args = {}) => client.callTool({ name, arguments: args, _meta: { "librechat/turn": id } });
+  const command = { program: process.execPath, args: ["-e", "setTimeout(()=>{}, 30000)"], cwd };
+  const active = JSON.parse((await call(turn, "run_command", command)).content[0].text);
+  assert.equal(active.state, "running");
+  await call(randomUUID(), "librechat_cancel_turn");
+  assert.equal((await runner.result(origin, active.jobId)).state, "running");
+  await call(turn, "librechat_cancel_turn");
+  const stopped = await runner.result(origin, active.jobId);
+  assert.equal(stopped.state, "finished");
+  assert.match(stopped.error, /取消/);
+  assert.equal((await call(turn, "run_command", command)).isError, true);
+  const next = await call(randomUUID(), "run_command", { ...command, args: ["--version"] });
+  assert.equal(JSON.parse(next.content[0].text).exitCode, 0);
+});
+
+test("loss of browser renewal cancels the desktop file call and fences late delivery", async t => {
+  const origin = "http://localhost:3080";
+  const id = require("node:crypto").randomUUID();
+  let started;
+  const running = new Promise(resolve => { started = resolve; });
+  const files = { callTool: async (_name, _args, signal) => {
+    started(signal);
+    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  } };
+  const server = await startWebConnection("1", files, () => ({ grants: { directOrigins: [origin], commands: [] } }), 0);
+  t.after(() => server.stop());
+  const client = new Client({ name: "offline-test", version: "1" });
+  const endpoint = new URL("http://127.0.0.1:" + server.port + "/mcp");
+  await client.connect(new StreamableHTTPClientTransport(endpoint, { requestInit: { headers: { origin } } }));
+  t.after(() => client.close());
+  const call = () => client.callTool({ name: "read_text_file", arguments: {}, _meta: { "librechat/turn": id } });
+  const first = call();
+  const signal = await running;
+  assert.equal(signal.aborted, false);
+  assert.equal((await first).isError, true);
+  assert.equal(signal.aborted, true);
+  assert.equal((await call()).isError, true);
+});

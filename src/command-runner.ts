@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { access, realpath, stat } from "node:fs/promises";
@@ -76,7 +76,7 @@ export class CommandRunner {
 
   constructor(private grants: () => Grants) {}
 
-  async run(origin: string, input: Record<string, unknown>) {
+  async run(origin: string, input: Record<string, unknown>, signal?: AbortSignal) {
     for (const [id, job] of this.jobs) {
       if (job.completedAt && Date.now() - job.completedAt > 600_000) this.jobs.delete(id);
     }
@@ -91,16 +91,46 @@ export class CommandRunner {
       if (this.stopped) throw new Error("桌面应用正在关闭。");
       const id = randomUUID();
       if (this.jobs.size >= 16) this.jobs.delete(this.jobs.keys().next().value!);
-      const abort = new AbortController();
-      const done = new Promise<Outcome>(resolve => {
-        const child = execFile(target.file, [...target.prefix, ...command.args], {
-          cwd: command.cwd, env: { ...process.env, PATH: searchPath }, shell: false, windowsHide: true,
-          signal: abort.signal, timeout: 300_000, killSignal: "SIGKILL", maxBuffer: 256 * 1024, encoding: "utf8",
-        }, (err, stdout, stderr) => resolve({ state: "finished", exitCode: err ? (typeof err.code === "number" ? err.code : null) : 0,
-          stdout, stderr, ...(err && typeof err.code !== "number" ? { error: err.killed ? "命令超时或已停止。" : String(err.code ?? err.name) } : {}) }));
-        child.stdin?.end();
+      signal?.throwIfAborted();
+      const windows = process.platform === "win32";
+      const child = spawn(target.file, [...target.prefix, ...command.args], {
+        cwd: command.cwd, env: { ...process.env, PATH: searchPath }, shell: false, windowsHide: true,
+        detached: !windows, stdio: ["ignore", "pipe", "pipe"],
       });
-      const job: Job = { origin, done, stop: () => abort.abort() };
+      let error: string | undefined;
+      const stop = (reason = "命令已收到取消请求。") => {
+        if (!child.pid || error) return;
+        error = reason;
+        if (windows) {
+          execFile("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true },
+            err => { if (err && child.exitCode === null) child.kill("SIGKILL"); });
+        } else {
+          try { process.kill(-child.pid, "SIGKILL"); }
+          catch (err) { if ((err as NodeJS.ErrnoException).code !== "ESRCH") error = String(err); }
+        }
+      };
+      const abort = () => stop();
+      signal?.addEventListener("abort", abort, { once: true });
+      const timeout = setTimeout(() => stop("命令超时，已请求终止进程组。"), 300_000);
+      const done = new Promise<Outcome>(resolve => {
+        const stdout: Buffer[] = [], stderr: Buffer[] = [];
+        let bytes = 0;
+        for (const [stream, chunks] of [[child.stdout, stdout], [child.stderr, stderr]] as const) {
+          stream.on("data", (data: Buffer) => {
+            bytes += data.length;
+            if (bytes > 512 * 1024) stop("命令输出超过 512 KiB，已请求终止。");
+            else chunks.push(data);
+          });
+        }
+        child.on("error", err => { error = err.message; });
+        child.once("close", exitCode => {
+          clearTimeout(timeout);
+          signal?.removeEventListener("abort", abort);
+          resolve({ state: "finished", exitCode, stdout: Buffer.concat(stdout).toString(),
+            stderr: Buffer.concat(stderr).toString(), ...(error && { error }) });
+        });
+      });
+      const job: Job = { origin, done, stop };
       this.jobs.set(id, job);
       void done.then(outcome => { job.outcome = outcome; job.completedAt = Date.now(); });
       return this.result(origin, id);
